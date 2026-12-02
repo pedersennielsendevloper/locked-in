@@ -13,7 +13,7 @@ window.LI_MATH = (function () {
     },
     minus(lv, r, g) {
       if (g === 8 && lv >= 3) { const a = R(r, 2000, 99999) / 100, b = R(r, 100, Math.floor(a * 100) - 50) / 100; return { q: `${f(a)} − ${f(b)}`, a: +(a - b).toFixed(2) }; }
-      const m = [0, 999, 4999, 9999, 49999, 99999][lv]; const a = R(r, m / 5, m), b = R(r, m / 20, a - 1); return { q: `${a} − ${b}`, a: a - b };
+      const m = [0, 999, 4999, 9999, 49999, 99999][lv]; const a = R(r, m / 5, m), b = R(r, m / 20, a * 0.85); return { q: `${a} − ${b}`, a: a - b };
     },
     gange(lv, r, g) {
       const t = P(r, [1, 1, 2]);
@@ -83,6 +83,33 @@ window.LI_MATH = (function () {
       if (t === 2) { const rr = R(r, 2, 10); return { q: `En cirkel har radius ${rr} cm. Find arealet (brug π = 3,14).`, a: +(3.14 * rr * rr).toFixed(2), unit: "cm²" }; }
       const l = R(r, 3, 12), b = R(r, 2, 8), h = R(r, 2, 6); return { q: `En kasse er ${l} cm lang, ${b} cm bred og ${h} cm høj. Find rumfanget.`, a: l * b * h, unit: "cm³" };
     },
+    maal(lv, r, g) {
+      const six = [
+        () => { const v = P(r, [150, 230, 75, 345, 1200, 408, 90, 615]); return [`${v} cm`, "m", v / 100]; },
+        () => { const v = P(r, [2.5, 1.75, 3.4, 0.8, 4.05, 12]); return [`${f(v)} m`, "cm", Math.round(v * 100)]; },
+        () => { const v = P(r, [500, 1250, 750, 2300, 250, 80]); return [`${v} g`, "kg", v / 1000]; },
+        () => { const v = P(r, [1.5, 2.25, 0.4, 3, 0.75]); return [`${f(v)} kg`, "g", Math.round(v * 1000)]; },
+        () => { const v = P(r, [500, 250, 1500, 330, 2000, 750]); return [`${v} ml`, "l", v / 1000]; },
+        () => { const v = P(r, [1.5, 2, 0.5, 3.5]); return [`${f(v)} l`, "dl", Math.round(v * 10)]; },
+        () => { const v = P(r, [45, 120, 8, 350, 95]); return [`${v} mm`, "cm", v / 10]; },
+        () => { const v = P(r, [2.5, 1.2, 0.6, 10, 3.75]); return [`${f(v)} km`, "m", Math.round(v * 1000)]; },
+        () => { const v = P(r, [30, 90, 120, 150, 45, 15]); return [`${v} min`, "timer", v / 60]; }
+      ];
+      const eight = [
+        () => { const v = P(r, [2.5, 1.2, 0.35, 3, 0.08]); return [`${f(v)} m²`, "cm²", Math.round(v * 10000)]; },
+        () => { const v = P(r, [4500, 25000, 800, 12000]); return [`${v} cm²`, "m²", v / 10000]; },
+        () => { const v = P(r, [3.2, 12, 0.75, 250]); return [`${f(v)} dm³`, "l", v]; },
+        () => { const v = P(r, [2500, 750, 330, 1200]); return [`${v} cm³`, "l", v / 1000]; },
+        () => { const v = P(r, [1.5, 2.25, 0.75, 3.2, 0.4]); return [`${f(v)} timer`, "min", Math.round(v * 60)]; },
+        () => { const v = P(r, [4500, 850, 12300, 75]); return [`${v} m`, "km", v / 1000]; },
+        () => { const v = P(r, [0.75, 1.5, 0.33, 2]); return [`${f(v)} l`, "cl", Math.round(v * 100)]; },
+        () => { const v = P(r, [2.4, 0.65, 1.05, 12]); return [`${f(v)} ton`, "kg", Math.round(v * 1000)]; },
+        () => { const v = P(r, [10, 5, 20, 15, 25]); return [`${v} m/s`, "km/t", +(v * 3.6).toFixed(1)]; }
+      ];
+      const pool = g === 8 && lv >= 2 ? six.concat(eight, eight) : six;
+      const [frm, to, a] = P(r, pool)();
+      return { q: `Omregn: ${frm} = ? ${to}`, a: +(+a).toFixed(4), unit: to };
+    },
     regnehist(lv, r, g) {
       const t = R(r, 0, 4);
       if (t === 0) { const n = R(r, 3, 6), p = P(r, [15, 24, 35, 45]), pay = n * p < 200 ? 200 : 500; return { q: `Du køber ${n} julegaver til ${p} kr. stykket og betaler med ${pay} kr. Hvor mange penge får du tilbage?`, a: pay - n * p, unit: "kr." }; }
@@ -98,6 +125,6 @@ window.LI_MATH = (function () {
     6: ["plus", "minus", "gange", "div", "broek", "procent", "statistik", "areal", "regnehist"],
     8: ["plus", "minus", "gange", "div", "broek", "procent", "ligning", "funktion", "pyth", "statistik", "areal", "regnehist"]
   };
-  const NAMES = { plus: "Plus", minus: "Minus", gange: "Gange", div: "Division", broek: "Brøk, decimal og procent", procent: "Procent", ligning: "Ligninger", funktion: "Funktioner", pyth: "Pythagoras", statistik: "Statistik", areal: "Areal og rumfang", regnehist: "Regnehistorier" };
+  const NAMES = { plus: "Plus", minus: "Minus", gange: "Gange", div: "Division", broek: "Brøk, decimal og procent", procent: "Procent", ligning: "Ligninger", funktion: "Funktioner", pyth: "Pythagoras", statistik: "Statistik", areal: "Areal og rumfang", regnehist: "Regnehistorier", maal: "Mål og enheder" };
   return { G, SKILLS, NAMES };
 })();
