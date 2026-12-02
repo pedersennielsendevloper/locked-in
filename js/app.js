@@ -201,6 +201,29 @@ function top() {
 function toast(m) { const e = $("#toast"); e.textContent = m; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => e.hidden = true, 3200); }
 function confetti(k) { const c = ["#ff6b4a", "#ffc83d", "#2aa3bd", "#3fd18a", "#8a5cf6"]; for (let i = 0; i < k; i++) { const d = document.createElement("i"); d.className = "cf"; d.style.left = Math.random() * 100 + "vw"; d.style.background = c[i % c.length]; d.style.animationDelay = Math.random() * .4 + "s"; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); } }
 const app = () => $("#app");
+let AC = null;
+function chime(step) {
+  if (S.sound === false) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const base = 660 * Math.pow(2, Math.min(step || 0, 8) / 12), t = AC.currentTime;
+    [0, 0.09].forEach((d, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = "triangle"; o.frequency.value = base * (i ? 1.5 : 1); g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.35); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + 0.4); });
+  } catch (e) {}
+}
+function flyCoins(n) {
+  const from = ($("#ans") || $("#mc") || $("#fb")).getBoundingClientRect(), to = $("#coins").getBoundingClientRect();
+  const pop = document.createElement("div"); pop.className = "pop"; pop.textContent = "+" + n;
+  pop.style.left = (from.left + from.width / 2) + "px"; pop.style.top = (from.top - 10) + "px"; document.body.appendChild(pop); setTimeout(() => pop.remove(), 1300);
+  const k = Math.min(8, 2 + Math.floor(n / 5));
+  for (let i = 0; i < k; i++) {
+    const c = document.createElement("div"); c.className = "fly coin";
+    c.style.left = (from.left + from.width / 2 + (Math.random() - .5) * 120) + "px"; c.style.top = (from.top + from.height / 2) + "px";
+    document.body.appendChild(c);
+    setTimeout(() => { c.style.transform = `translate(${to.left - parseFloat(c.style.left)}px, ${to.top - parseFloat(c.style.top)}px) scale(.6)`; c.style.opacity = ".2"; }, 30 + i * 60);
+    setTimeout(() => c.remove(), 900 + i * 60);
+  }
+  setTimeout(() => { const e = $("#coins"); if (P) e.textContent = P.coins; e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }, 650);
+}
 
 /* --- første opsætning --- */
 function vSetup() {
@@ -296,7 +319,7 @@ const inp = (ph, mode) => `<input id="ans" class="ans" autocomplete="off" autoca
 
 function praise() { return RUN.combo >= 5 ? pick(["Let her cook!", "Hun cooker helt vildt!", "Fuldt locked in!"]) : RUN.combo >= 3 ? pick(["Du cooker!", "Locked in!", "Det sad!"]) : pick(["Du cooker!", "Det sad!", "Clean!", "Sådan!", "Ren cooking."]); }
 function gotRight(it, first) {
-  const ms = Math.round(performance.now() - RUN.t0);
+  const ms = Math.round(performance.now() - RUN.t0), c0 = P.coins;
   if (first) {
     RUN.combo++; P.maxCombo = Math.max(P.maxCombo, RUN.combo);
     const cb = RUN.combo >= 3 ? RUN.combo - 1 : 0, g = ptsFor(it.lv || getLv(it.skill)) + cb + ((P.miss[it.key] || 0) > 0 ? 5 : 0);
@@ -304,9 +327,9 @@ function gotRight(it, first) {
     RUN.res[RUN.i] = 1; RUN.coins += g; P.coins += g; P.xp += 15; P.right++;
     log(it, 1, ms, RUN.hint); const ch = adapt(it.skill, 1); if (ch) RUN.lvChanges.push([it.sk, ch]);
     $("#fb").innerHTML = `<div class="good">${esc(praise())} +${g}</div>${RUN.combo >= 3 ? `<div class="tip">Combo ×${RUN.combo} – bonus +${cb}</div>` : ""}`;
-    confetti(12);
-  } else { RUN.coins += 3; P.coins += 3; P.xp += 5; $("#fb").innerHTML = `<div class="good">Fikset. Stadig locked in. +3</div>`; }
-  $("#lk").textContent = lkLabel(); nextBtn(); save(); top();
+    confetti(12); chime(RUN.combo); flyCoins(g);
+  } else { const h = Math.max(1, Math.round(ptsFor(it.lv || getLv(it.skill)) / 2)); RUN.coins += h; P.coins += h; P.xp += 5; $("#fb").innerHTML = `<div class="good">Fikset. Stadig locked in. +${h}</div>`; chime(0); flyCoins(h); }
+  $("#lk").textContent = lkLabel(); nextBtn(); save(); top(); $("#coins").textContent = c0;
 }
 function gotWrong(it) {
   const ms = Math.round(performance.now() - RUN.t0);
@@ -334,7 +357,7 @@ function check() {
   if (RUN.stage === "q") {
     if (ok) { gotRight(it, true); return; }
     gotWrong(it);
-    $("#fb").innerHTML = `<div>Tæt på – lock in igen. Sådan staves det:</div><div class="w">${diff(v.trim(), it.a)}</div><div class="tip">Skriv det rigtigt én gang – så får du 3 mønter.</div>`;
+    $("#fb").innerHTML = `<div>Tæt på – lock in igen. Sådan staves det:</div><div class="w">${diff(v.trim(), it.a)}</div><div class="tip">Skriv det rigtigt én gang – så får du ${Math.max(1, Math.round(ptsFor(it.lv || getLv(it.skill)) / 2))} mønter.</div>`;
     $("#ans").value = ""; RUN.stage = "copy"; $("#ans").focus();
   } else if (RUN.stage === "copy") {
     if (ok) gotRight(it, false); else { $("#ans").value = ""; $("#fb").querySelector(".tip").textContent = `Kig godt efter: ${it.a}`; }
@@ -427,6 +450,7 @@ function vFar() {
      <label>Streak-bonus stiger op til dag nr.<input type="number" min="1" id="p_streakMax" value="${PT().streakMax}"></label>
     </div>
     <p class="tip" id="p_ex" style="margin-top:12px"></p>
+    <label style="display:flex;gap:8px;align-items:center;margin:4px 0 12px;color:var(--ink)"><input type="checkbox" id="p_snd" ${S.sound === false ? "" : "checked"} style="width:22px;height:22px"> Lyd ved rigtige svar</label>
     <div class="row"><button class="main" id="p_sv">Gem pointsystem</button><button class="ghost" id="p_rs">Standard</button></div></div>
    <div class="card"><h3 style="font-size:22px">Google-ark</h3><p class="tip">Alle svar sendes automatisk hertil, så Claude kan følge udviklingen. ${S.queue.length} svar venter på at blive sendt.</p>
     <div class="row"><input id="gurl" style="flex:1;min-width:260px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.gurl)}"><button class="main" id="gsv">Gem</button><button class="ghost" id="gsend">Send nu</button></div></div>
@@ -443,7 +467,7 @@ function vFar() {
   const readP = () => { const o = {}; pIds.forEach(k => { const v = parseInt($("#p_" + k).value); o[k] = isFinite(v) && v >= 0 ? v : PTS0[k]; }); o.streakMax = Math.max(1, o.streakMax); return o; };
   const ex = () => { const o = readP(), r = lv => Math.round(o.ret * (1 + o.svaer / 100 * (lv - 1))); const day = 24 * r(2) + 4 * o.blok + o.dag + Math.min(3, o.streakMax) * o.streak; $("#p_ex").textContent = `Rigtigt svar: niveau 1 = ${r(1)}, niveau 3 = ${r(3)}, niveau 5 = ${r(5)} mønter (+ combo-bonus). En god dag med 24 rigtige på niveau 2 og 3 dages streak giver ca. ${day} mønter.`; };
   pIds.forEach(k => $("#p_" + k).addEventListener("input", ex)); ex();
-  $("#p_sv").onclick = () => { S.pts = readP(); save(); toast("Pointsystem gemt."); };
+  $("#p_sv").onclick = () => { S.pts = readP(); S.sound = $("#p_snd").checked; save(); toast("Pointsystem gemt."); };
   $("#p_rs").onclick = () => { delete S.pts; save(); toast("Standard gendannet."); vFar(); };
   $("#gsv").onclick = () => { S.gurl = $("#gurl").value.trim(); save(); toast("Gemt."); flush(); };
   $("#gsend").onclick = async () => { S.gurl = $("#gurl").value.trim(); save(); if (!S.queue.length) { S.queue.push({ t: new Date().toISOString(), p: "TEST", g: 0, s: "test", k: "test", i: "forbindelsestest", ok: 1, ms: 0, h: 0, lv: 0 }); } await flush(); toast("Sendt – tjek arket."); vFar(); };
