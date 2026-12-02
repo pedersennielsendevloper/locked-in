@@ -2,7 +2,8 @@
 "use strict";
 {
 const C = window.LI_CONTENT, M = window.LI_MATH;
-const KEY = "lockedin-v2";
+const TESTMODE = !!window.LI_TESTMODE;
+const KEY = TESTMODE ? "lockedin-test" : "lockedin-v2";
 const $ = s => document.querySelector(s);
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -39,9 +40,10 @@ function alive(p) {
 const MS = { 3: 50, 7: 100, 14: 200, 30: 500 };
 const sbonus = n => { const t = PT(); return { base: Math.min(n, t.streakMax) * t.streak + t.dag, ms: MS[n] || 0 }; };
 /* sværhedsgrad 1-3 stjerner pr. opgave – som pointfordeling til en prøve */
-const MTIER = { plus: 1, minus: 1, gange: 2, div: 2, broek: 2, procent: 2, statistik: 2, areal: 2, ligning: 2, funktion: 3, pyth: 3, regnehist: 2 };
+const MTIER = { plus: 1, minus: 1, gange: 2, div: 2, broek: 2, procent: 2, statistik: 2, areal: 2, ligning: 2, funktion: 3, pyth: 3, regnehist: 2, maal: 2 };
 function stars(it) {
   if (it.subj === "matematik") { const k = it.skill.slice(3); let t = MTIER[k] || 2; if ((it.lv || 1) >= 4) t++; if (k === "gange") t = /^\d{2,} · \d{2,}/.test(it.q) ? 3 : (it.lv || 1) <= 2 ? 1 : 2; if (k === "div" && (it.lv || 1) <= 1) t = 1; return Math.min(3, t); }
+  if (it.skill && it.skill.startsWith("da.gram.")) return /komma|genitiv|nogle/.test(it.skill) ? 3 : /ordklasse|tegn|stort|sammensat/.test(it.skill) ? 1 : 2;
   if (it.type === "mc") return it.skill === "da.laes.mellem" ? 3 : it.skill === "da.laes.viden" || it.subj === "samfundsfag" ? 2 : 1;
   if (it.skill === "en.grammatik" || it.skill === "de.verber") return /\s/.test(it.a) || it.a.length >= 7 ? 3 : 2;
   const L = String(it.a).length; return L >= 10 || /\s/.test(it.a) ? 3 : L >= 6 ? 2 : 1;
@@ -97,6 +99,7 @@ function log(it, ok, ms, hint) {
   S.log.push(e); S.queue.push(e); save();
 }
 async function flush() {
+  if (TESTMODE) { S.queue = []; return; }
   if (!S.gurl || !S.queue.length || !navigator.onLine) return;
   const rows = S.queue.slice(0, 200);
   try {
@@ -107,7 +110,8 @@ async function flush() {
 setInterval(flush, 60000); window.addEventListener("online", flush);
 
 /* ---------------- adaptiv sværhed ---------------- */
-const getLv = k => P.lv[k] || 1;
+/* startniveau i matematik svarer til opgavearkene: 6. kl. starter på 2, 8. kl. på 3 */
+const getLv = k => P.lv[k] || (k.startsWith("ma.") ? (P.grade === 8 ? 3 : 2) : 1);
 function adapt(k, ok) {
   const r = (P.rec[k] = (P.rec[k] || []).concat(ok ? 1 : 0).slice(-6));
   if (r.length >= 6) {
@@ -119,14 +123,10 @@ function adapt(k, ok) {
 }
 
 /* ---------------- blokke ---------------- */
-function dayPlan(p) {
-  const n = Object.keys(p.days).filter(d => p.days[d].done).length + (p.days[day()] && p.days[day()].done ? -1 : 0);
-  const dansk = n % 2 === 0 ? "stave" : "laes";
-  const rot = p.grade === 8 ? ["tysk", "samf", "tysk", "mat2"][n % 4] : ["tysk", "laes", "tysk", "mat2"][n % 4];
-  return [dansk, "mat", "eng", rot === "laes" && dansk === "laes" ? "stave" : rot];
-}
-const BL = { stave: ["Dansk · stavning", "8 ord – hør og skriv"], laes: ["Dansk · læsning", "Læs en tekst og svar på 4 spørgsmål"], mat: ["Matematik", "Regn på papir, skriv svaret"], mat2: ["Matematik ekstra", "Regn på papir, skriv svaret"], eng: ["Engelsk", "Gloser og grammatik"], tysk: ["Tysk", "Gloser og verber"], samf: ["Samfundsfag", "Fagbegreber"] };
-const TIP = { stave: "Brug IntoWords' ordforslag, mens du skriver – ligesom til prøven.", laes: "Få teksten læst op med IntoWords eller knappen 'Læs op'. Læs spørgsmålet, før du svarer.", mat: "Regn i dit kladdehæfte. Skriv kun facit her. Brug oplæsning på regnehistorierne.", mat2: "Regn i dit kladdehæfte. Skriv kun facit her.", eng: "Brug engelske ordforslag i IntoWords.", tysk: "Skift IntoWords til tysk, hvis du vil have ordforslag.", samf: "Få spørgsmålet læst op, hvis teksten er lang." };
+/* Fokus: dansk og matematik – som opgavearkene */
+function dayPlan(p) { return ["stave", "gram", "regn", "blandet"]; }
+const BL = { gram: ["Dansk · grammatik og tegnsætning", "10 opgaver – bøjning, ordklasser og komma"], stave: ["Dansk · stavning", "20 ord – hør og skriv"], regn: ["Matematik · regnearter", "4 plus, 4 minus, 4 gange, 4 division"], blandet: ["Matematik · blandet", "Brøk, mål, regnehistorier og geometri"], laes: ["Dansk · læsning", "Læs en tekst og svar på 4 spørgsmål"], mat: ["Matematik", "Regn på papir, skriv svaret"], mat2: ["Matematik ekstra", "Regn på papir, skriv svaret"], eng: ["Engelsk", "Gloser og grammatik"], tysk: ["Tysk", "Gloser og verber"], samf: ["Samfundsfag", "Fagbegreber"] };
+const TIP = { gram: "Tryk på 💡 Vis reglen, hvis du er i tvivl. Brug IntoWords til oplæsning og ordforslag.", regn: "Stil op i kladdehæftet – plus, minus, gange og division (slikkepinden). Skriv kun facit her.", blandet: "Regn i kladdehæftet. Brug IntoWords til at få de lange opgaver læst op.", stave: "Brug IntoWords' ordforslag, mens du skriver – ligesom til prøven.", laes: "Få teksten læst op med IntoWords eller knappen 'Læs op'. Læs spørgsmålet, før du svarer.", mat: "Regn i dit kladdehæfte. Skriv kun facit her. Brug oplæsning på regnehistorierne.", mat2: "Regn i dit kladdehæfte. Skriv kun facit her.", eng: "Brug engelske ordforslag i IntoWords.", tysk: "Skift IntoWords til tysk, hvis du vil have ordforslag.", samf: "Få spørgsmålet læst op, hvis teksten er lang." };
 
 function missFirst(list, keyf, n) {
   const hard = list.filter(x => (P.miss[keyf(x)] || 0) > 0);
@@ -152,7 +152,7 @@ function makeBlock(kind) {
   const g = P.grade;
   if (kind === "stave") {
     const themes = C.STAVE[g], all = Object.entries(themes).flatMap(([id, t]) => t.w.map(w => ({ w, id, t: t.t })));
-    return missFirst(all, x => x.w[0], 8).map(x => ({ type: "spell", subj: "dansk", skill: "da.stave." + x.id, sk: x.t, key: x.w[0], a: x.w[0], sent: x.w[1], lang: "da" }));
+    return missFirst(all, x => x.w[0], 20).map(x => ({ type: "spell", subj: "dansk", skill: "da.stave." + x.id, sk: x.t, key: x.w[0], a: x.w[0], sent: x.w[1], lang: "da" }));
   }
   if (kind === "laes") {
     const seen = P.seenTexts || [], texts = C.LAES[g], t = texts.find(x => !seen.includes(x.id)) || pick(texts);
@@ -160,6 +160,24 @@ function makeBlock(kind) {
     return t.q.map((q, i) => ({ type: "mc", subj: "dansk", skill: "da.laes." + ["forforstaaelse", "staar", "mellem", "viden"][i], sk: q.k, key: t.id + "-" + i, passage: t, q: q.q, o: q.o, a: q.a, lang: "da" }));
   }
   if (kind === "mat" || kind === "mat2") return mathItems(6);
+  if (kind === "gram") {
+    return missFirst(C.GRAM[g], x => x.p || x.q, 10).map(x => x.t
+      ? { type: "type", subj: "dansk", skill: "da.gram." + x.k, sk: C.GRAM_NAMES[x.k], key: x.p, prompt: `${esc(x.p).replace("___", "<u>&nbsp;&nbsp;?&nbsp;&nbsp;</u>")}<br><span class="tip">(${esc(x.h)})</span>`, a: x.a, lang: "da", hear: x.p.replace("___", "blank"), tip: C.GRAM_TIP[x.k] }
+      : { type: "mc", subj: "dansk", skill: "da.gram." + x.k, sk: C.GRAM_NAMES[x.k], key: x.q + "|" + x.o[x.a], q: x.q, o: x.o, a: x.a, lang: "da", tip: C.GRAM_TIP[x.k] });
+  }
+  if (kind === "regn" || kind === "blandet") {
+    const mk = (k, lvOverride) => { const lv = lvOverride || getLv("ma." + k), q = M.G[k](lv, Math.random, g); return { type: "num", subj: "matematik", skill: "ma." + k, lv, key: q.q, q: q.q, a: q.a, unit: q.unit, hint: q.hint, sk: M.NAMES[k] }; };
+    if (kind === "regn") {
+      const out = [];
+      for (const k of ["plus", "minus", "gange", "div"]) for (let i = 0; i < 4; i++) out.push(mk(k));
+      /* sidste gangestykke er altid et stort (fx 23 · 27 eller 28 · 347) */
+      const R2 = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), x = R2(13, 49), y = g === 8 ? R2(125, 899) : R2(13, 49);
+      out[11] = { type: "num", subj: "matematik", skill: "ma.gange", lv: getLv("ma.gange"), key: `${x} · ${y}`, q: `${x} · ${y}`, a: x * y, sk: "Gange" };
+      return out;
+    }
+    const ks = g === 8 ? ["broek", "procent", "maal", "ligning", pick(["funktion", "pyth"]), "regnehist", "areal", "statistik"] : ["broek", "broek", "maal", "maal", "regnehist", "regnehist", "areal", "statistik"];
+    return ks.map(k => mk(k));
+  }
   if (kind === "eng") {
     const v = missFirst(C.EN_VOCAB[g], x => x[1], 5).map(x => ({ type: "type", subj: "engelsk", skill: "en.gloser", sk: "Gloser", key: x[1], prompt: `Skriv på engelsk: <b>${esc(x[0])}</b>`, a: x[1], lang: "en", hear: x[1] }));
     const gr = missFirst(C.EN_GRAM[g], x => x[2], 3).map(x => ({ type: "type", subj: "engelsk", skill: "en.grammatik", sk: "Grammatik", key: x[2] + "|" + x[0], prompt: `${esc(x[0]).replace("___", "<u>&nbsp;&nbsp;?&nbsp;&nbsp;</u>")}<br><span class="tip">(${esc(x[1])})</span>`, a: x[2], lang: "en", hear: x[0].replace("___", "blank") }));
@@ -259,7 +277,7 @@ function vSetup() {
 function vWho() {
   P = null; RUN = null; top();
   app().innerHTML = `<h2 style="font-size:clamp(28px,4vw,40px);margin:6px 0 18px">Hvem skal locke in?</h2>
-  <div class="who">${S.profiles.map((p, i) => { const L = lvl(p.xp), d = p.days[day()]; return `<button class="pf" data-i="${i}"><div class="av" style="background:${COLORS[i % 4]}">${esc(p.name[0] || "?")}</div><h2>${esc(p.name)}</h2><div>Level ${L.l} · ${esc(title(L.l))}</div><div class="tip">Streak ${alive(p) ? p.streak : 0} · ${d && d.done ? "Dagens blokke klaret ✓" : d ? `${d.b.length} af 4 blokke i dag` : "Ikke startet i dag"}</div></button>`; }).join("")}</div>
+  <div class="who">${S.profiles.map((p, i) => { const L = lvl(p.xp), d = p.days[day()]; return `<button class="pf" data-i="${i}"><div class="av" style="background:${COLORS[i % 4]}">${esc(p.name[0] || "?")}</div><h2>${esc(p.name)}</h2><div>Level ${L.l} · ${esc(title(L.l))}</div><div class="tip">Streak ${alive(p) ? p.streak : 0} · ${d && d.done ? "Dagens blokke klaret ✓" : d ? `${d.b.length} af ${dayPlan(p).length} blokke i dag` : "Ikke startet i dag"}</div></button>`; }).join("")}</div>
   <div class="row" style="margin-top:28px"><button class="ghost" id="far">Fars side</button></div>`;
   app().querySelectorAll(".pf").forEach(b => b.onclick = () => { P = S.profiles[+b.dataset.i]; vHome(); });
   $("#far").onclick = vPin;
@@ -277,10 +295,10 @@ function vHome(tab) {
   const tb = $("#tb");
   if (tab === "dag") {
     tb.innerHTML = `<div class="card"><h2 style="font-size:clamp(26px,3.5vw,34px)">${d.done ? `Dagens blokke er klaret, ${esc(P.name)}. Du cookede!` : `Klar til at locke in, ${esc(P.name)}?`}</h2>
-     <p style="margin:8px 0 0">${d.done ? "Du kan tage en ekstra blok for flere mønter, hvis du vil." : d.b.length ? `Du har lavet ${d.b.length} af 4 blokke. Færdiggør dagen og få <b>+${b.base + b.ms} i streak-bonus</b>.` : `4 korte blokke, cirka 20 minutter. Lav dem alle i dag og få <b>+${b.base + b.ms} i streak-bonus</b>${b.ms ? " (milepæl!)" : ""}.`}</p>
+     <p style="margin:8px 0 0">${d.done ? "Du kan tage en ekstra blok for flere mønter, hvis du vil." : d.b.length ? `Du har lavet ${d.b.length} af ${plan.length} blokke. Færdiggør dagen og få <b>+${b.base + b.ms} i streak-bonus</b>.` : `${plan.length} blokke, cirka 25 minutter. Lav dem alle i dag og få <b>+${b.base + b.ms} i streak-bonus</b>${b.ms ? " (milepæl!)" : ""}.`}</p>
      <div class="blocks">${plan.map((k, i) => `<div class="bl ${d.b.includes(i) ? "done" : i === nx ? "now" : ""}"><b>${BL[k][0]}</b><small>${d.b.includes(i) ? "Klaret ✓" : BL[k][1]}</small></div>`).join("")}</div>
      <div class="row">${nx >= 0 ? `<button class="hot" id="go">Lock in · ${BL[plan[nx]][0]}</button>` : `<button class="main" id="extra">Ekstra blok</button>`}</div></div>`;
-    if (nx >= 0) $("#go").onclick = () => startBlock(plan[nx], nx); else $("#extra").onclick = () => startBlock(pick(["mat2", "stave", "eng", P.grade === 8 ? "samf" : "tysk"]), -1);
+    if (nx >= 0) $("#go").onclick = () => startBlock(plan[nx], nx); else $("#extra").onclick = () => startBlock(pick(["stave", "regn", "blandet"]), -1);
   } else if (tab === "lvl") {
     const L = lvl(P.xp); let acc = 0, need = 150; const out = [];
     for (let k = 1; k <= Math.max(8, L.l + 1); k++) { const st = k < L.l ? "got" : k === L.l ? "now" : ""; out.push(`<div class="lv ${st}"><small>Level ${k}${k > 1 ? ` · ${acc} XP` : ""}</small><b>${esc(title(k))}</b>${st === "now" ? `<small>${L.cur} / ${L.need} XP</small><div class="bar" style="background:var(--teal2)"><i style="width:${L.cur / L.need * 100}%;background:var(--coral)"></i></div>` : st === "got" ? "<small>Klaret ✓</small>" : `<small>+${25 * k} mønter</small>`}</div>`); acc += need; need = Math.round(need * 1.25); }
@@ -300,26 +318,120 @@ function startBlock(kind, idx) {
   app().innerHTML = `<div class="card center"><div class="lk">${esc(BL[kind][0]).toUpperCase()}</div><h2 style="font-size:30px;margin:8px 0">${esc(BL[kind][1])}</h2><p class="tip" style="max-width:560px;margin:8px auto 16px">💡 ${esc(TIP[kind])}</p><div class="row"><button class="hot" id="go">Lock in</button><button class="ghost" id="bk">Tilbage</button></div></div>`;
   $("#go").onclick = () => showItem(); $("#bk").onclick = () => vHome();
 }
+/* ---------- slikkepindsmetoden som tegning ---------- */
+function lollipop(n, d, maxDec) {
+  const rows = []; let r = 0, ip = "", dec = "";
+  for (const dg of String(n).split("").map(Number)) {
+    const cur = r * 10 + dg, q = Math.floor(cur / d), rest = cur - q * d;
+    rows.push({ c: r || "", dg, q, note: q === 0 ? `${d} går 0 gange i ${cur}. Rest ${rest}` : `${cur} : ${d} = ${q}, rest ${rest}` });
+    ip += q; r = rest;
+  }
+  if (r > 0 && maxDec) {
+    rows.push({ comma: true });
+    let k = 0;
+    while (r > 0 && k < maxDec) { const cur = r * 10, q = Math.floor(cur / d), rest = cur - q * d; rows.push({ c: r, dg: 0, q, note: `Sæt et 0 på: ${cur} : ${d} = ${q}, rest ${rest}` }); dec += q; r = rest; k++; }
+  }
+  const res = String(+ip) + (dec ? "," + dec : "");
+  const html = `<div class="lp"><div class="lp-c">${d}</div><div class="lp-rows">${rows.map(x => x.comma
+    ? `<div class="lp-r"><span class="lp-l">,</span><span class="lp-q">,</span><span class="lp-n">Ingen flere cifre: sæt komma på begge sider</span></div>`
+    : `<div class="lp-r"><span class="lp-l">${x.c !== "" ? `<sup>${x.c}</sup>` : ""}${x.dg}</span><span class="lp-q">${x.q}</span><span class="lp-n">${x.note}</span></div>`).join("")}</div></div>`;
+  return { html, res };
+}
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+function exFraction(q) {
+  const m = q.match(/(\d+)\/(\d+)/), used = m ? m[1] + "/" + m[2] : "";
+  const pool = [[3, 8], [1, 4], [2, 5], [5, 8], [7, 20], [3, 4], [1, 8], [9, 20], [3, 5], [7, 8]].filter(([a, b]) => a + "/" + b !== used);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+
+/* ---------- mål og enheder: trappe-tegning + eksempel med andre tal ---------- */
+const dk = v => (+v.toFixed(4)).toLocaleString("da-DK", { maximumFractionDigits: 4 });
+function exMaal(q) {
+  const m = q.match(/Omregn: ([\d.,]+) (\S+) = \? (\S+)/); if (!m) return "";
+  const v0 = +m[1].replace(/\./g, "").replace(",", "."), from = m[2], to = m[3];
+  const pickV = list => { const l = list.filter(x => x !== v0); return l[Math.floor(Math.random() * l.length)]; };
+  const ladders = [
+    { u: ["km", "hm", "dam", "m", "dm", "cm", "mm"], f: 10 },
+    { u: ["kg", "hg", "dag", "g"], f: 10 },
+    { u: ["l", "dl", "cl", "ml"], f: 10 },
+    { u: ["m²", "dm²", "cm²"], f: 100 }
+  ];
+  const L = ladders.find(x => x.u.includes(from) && x.u.includes(to));
+  if (L) {
+    const i = L.u.indexOf(from), j = L.u.indexOf(to), n = Math.abs(j - i), down = j > i, fac = L.f ** n;
+    const v = down ? pickV([1.5, 2.4, 3.2, 0.6, 4.5, 2.25]) : pickV([350, 1200, 4500, 80, 2600, 750]);
+    const res = down ? v * fac : v / fac;
+    const lo = Math.min(i, j), hi = Math.max(i, j);
+    const stairs = `<div class="tr">${L.u.map((u, k) => `<div class="tr-s${k === i ? " tr-from" : ""}${k === j ? " tr-to" : ""}${k > lo && k <= hi ? " tr-on" : ""}" style="margin-top:${k * 14}px">${u}</div>`).join("")}</div>`;
+    const steps = Array(n).fill(L.f).join(" · ");
+    return `<b>Mål-trappen</b> – hvert trin er ${L.f === 10 ? "10" : "100"} gange større/mindre${stairs}` +
+      `<div class="tr-rule">Fra <b class="c-from">${from}</b> til <b class="c-to">${to}</b> er <b>${n} trin ${down ? "NED" : "OP"}</b>.<br>` +
+      `${down ? "Ned ad trappen: <b>gang</b>" : "Op ad trappen: <b>divider</b>"} med ${n > 1 ? steps + " = " : ""}<b>${dk(fac)}</b></div>` +
+      `<div class="tr-ex"><b>Eksempel:</b> ${dk(v)} ${from} ${down ? "·" : ":"} ${dk(fac)} = <b>${dk(res)} ${to}</b></div>`;
+  }
+  const simple = (rule, ex) => `<div class="tr-rule">${rule}</div><div class="tr-ex"><b>Eksempel:</b> ${ex}</div>`;
+  if (from === "timer") { const v = pickV([2.5, 1.25, 3.5, 0.5]); return simple("1 time = <b>60 min</b>.<br>Fra timer til minutter: <b>gang med 60</b>", `${dk(v)} timer · 60 = <b>${dk(v * 60)} min</b>`); }
+  if (from === "min") { const v = pickV([60, 180, 75, 210, 30]); return simple("1 time = <b>60 min</b>.<br>Fra minutter til timer: <b>divider med 60</b>", `${v} min : 60 = <b>${dk(v / 60)} timer</b>`); }
+  if (from === "m/s") { const v = pickV([8, 12, 30, 4]); return simple("Fra m/s til km/t: <b>gang med 3,6</b>", `${v} m/s · 3,6 = <b>${dk(v * 3.6)} km/t</b>`); }
+  if (from === "ton") { const v = pickV([1.5, 3.2, 0.25, 5]); return simple("1 ton = <b>1000 kg</b>. Gang med 1000", `${dk(v)} ton · 1000 = <b>${dk(v * 1000)} kg</b>`); }
+  if (from === "dm³") { const v = pickV([4.5, 2, 0.6, 15]); return simple("1 dm³ er <b>præcis 1 liter</b>. Tallet bliver det samme!", `${dk(v)} dm³ = <b>${dk(v)} l</b>`); }
+  if (from === "cm³") { const v = pickV([1500, 500, 3200, 250]); return simple("1 liter = <b>1000 cm³</b>.<br>Fra cm³ til liter: <b>divider med 1000</b>", `${v} cm³ : 1000 = <b>${dk(v / 1000)} l</b>`); }
+  if (from === "m" && to === "km") { const v = pickV([3500, 600, 12000, 250]); return simple("1 km = <b>1000 m</b>.<br>Fra m til km: <b>divider med 1000</b>", `${dk(v)} m : 1000 = <b>${dk(v / 1000)} km</b>`); }
+  return "";
+}
+
+/* ---------- udregnede eksempler (samme type, ANDRE tal end opgaven) ---------- */
+function example(it) {
+  if (it.tip) return it.tip;
+  const k = (it.skill || "").replace("ma.", ""), q = it.q || "";
+  if (k === "broek" && /som decimaltal|i procent/.test(q) && /\d+\/\d+/.test(q)) {
+    const [n, d] = exFraction(q), L = lollipop(n, d, 4), pct = String(+(n / d * 100).toFixed(2)).replace(".", ",");
+    return `<b>Eksempel: ${n}/${d}</b> – brøkstregen betyder divider: ${n} : ${d}${L.html}${n}/${d} = <b>${L.res}</b>${/procent/.test(q) ? ` → gang med 100 → <b>${pct} %</b>` : ""}`;
+  }
+  if (k === "maal") { const h = exMaal(q); if (h) return h; }
+  if (k === "div") {
+    const m = q.match(/(\d+) : (\d+)/), d0 = m ? +m[2] : 4;
+    let d, qq; do { d = d0 < 10 ? rnd(3, 9) : rnd(12, 29); qq = d0 < 10 ? rnd(112, 489) : rnd(14, 89); } while (d === d0);
+    const L = lollipop(d * qq, d, 0);
+    return `<b>Eksempel: ${d * qq} : ${d}</b> med slikkepinden${L.html}Svar: <b>${L.res}</b>${String(d * qq)[0] < d ? " (et 0 helt forrest skrives ikke)" : ""}. Tjek: ${L.res} · ${d} = ${d * qq}`;
+  }
+  const E = {
+    plus: "Stil op med enerne under hinanden og start bagfra:<br>&nbsp;&nbsp;478<br>+ 356<br>= 834 &nbsp;(8+6=14 → skriv 4, husk 1)",
+    minus: "Stil op og start bagfra. Er tallet for lille, så lån 1 fra nabopladsen:<br>&nbsp;&nbsp;523<br>− 178<br>= 345",
+    gange: /^\d{2,} · \d{2,}/.test(q) ? "27 · 23:<br>1) 3 · 27 = 81<br>2) 20 · 27 = 540 (husk 0'et)<br>3) 81 + 540 = <b>621</b>" : "4 · 368: start bagfra med enerne.<br>4 · 8 = 32 → skriv 2, husk 3<br>4 · 6 = 24 + 3 = 27 → skriv 7, husk 2<br>4 · 3 = 12 + 2 = 14 → <b>1472</b>",
+    div: "Slikkepinden – 584 : 4:<br>5 : 4 = 1, rest 1<br>18 : 4 = 4, rest 2<br>24 : 4 = 6, rest 0 → <b>146</b><br>Tjek: 146 · 4 = 584",
+    broek: /som decimaltal/.test(q) ? "3/4 som decimaltal: tæller : nævner → 3 : 4 = <b>0,75</b> (eller forlæng: 3/4 = 75/100)" : /af \d/.test(q) ? (() => { const [n, d] = exFraction(q), x = d * rnd(3, 9); return `Hvad er ${n}/${d} af ${x}?<br>${x} : ${d} = ${x / d} (én ${d === 4 ? "fjerdedel" : "del"})<br>${x / d} · ${n} = <b>${x / d * n}</b>`; })() : /\d,\d+ i procent/.test(q) ? "0,35 i procent: gang med 100 → <b>35 %</b>" : "3/4 i procent: 3 : 4 = 0,75 → gang med 100 → <b>75 %</b>",
+    procent: /sættes .* ned/.test(q) ? "600 kr. sat 25 % ned:<br>600 · 25 : 100 = 150 kr. (rabatten)<br>600 − 150 = <b>450 kr.</b>" : /stiger/.test(q) ? "Fra 500 kr. til 600 kr.:<br>stigning = 100 kr.<br>100 : 500 · 100 = <b>20 %</b>" : /moms/.test(q) ? "400 kr. uden moms:<br>400 · 1,25 = <b>500 kr.</b> (moms er 25 %)" : "20 % af 600 kr.:<br>600 · 20 : 100 = <b>120 kr.</b>",
+    ligning: /x \+ \d+ = \d+$/.test(q) && !/\dx/.test(q) ? "x + 7 = 12<br>træk 7 fra på begge sider: x = 12 − 7 = <b>5</b>" : /= \d+x/.test(q) ? "5x + 3 = 2x + 12<br>træk 2x fra: 3x + 3 = 12<br>træk 3 fra: 3x = 9<br>divider med 3: <b>x = 3</b>" : "3x + 5 = 20<br>træk 5 fra: 3x = 15<br>divider med 3: <b>x = 5</b>",
+    funktion: /hældning/.test(q) ? "Gennem (2, 5) og (4, 11):<br>a = (11 − 5) : (4 − 2) = 6 : 2 = <b>3</b>" : "f(x) = 3x − 2. Find f(4):<br>sæt 4 ind på x's plads: 3 · 4 − 2 = 12 − 2 = <b>10</b>",
+    pyth: /hypotenusen \d/.test(q) ? "Hypotenuse 13 og katete 5:<br>b² = 13² − 5² = 169 − 25 = 144<br>b = √144 = <b>12</b>" : "Kateter 6 og 8:<br>c² = 6² + 8² = 36 + 64 = 100<br>c = √100 = <b>10</b>",
+    statistik: /gennemsnit/.test(q) ? "Gennemsnit af 2, 4, 9:<br>læg sammen: 2 + 4 + 9 = 15<br>divider med antal: 15 : 3 = <b>5</b>" : /median/.test(q) ? "Median af 8, 1, 7, 3, 9:<br>sortér: 1, 3, 7, 8, 9<br>tallet i midten = <b>7</b>" : /typetal/.test(q) ? "Typetal = det tal, der står flest gange.<br>3, 5, 5, 8, 5, 2 → <b>5</b>" : "Variationsbredde = største − mindste.<br>3, 9, 4, 1 → 9 − 1 = <b>8</b>",
+    areal: /rektangel/.test(q) ? "Rektangel 8 cm × 5 cm:<br>A = l · b = 8 · 5 = <b>40 cm²</b>" : /trekant/.test(q) ? "Trekant g = 10 cm, h = 6 cm:<br>A = ½ · g · h = 10 · 6 : 2 = <b>30 cm²</b>" : /cirkel/.test(q) ? "Cirkel r = 5 cm:<br>A = π · r · r = 3,14 · 5 · 5 = <b>78,5 cm²</b>" : "Kasse 4 × 3 × 2 cm:<br>V = l · b · h = 4 · 3 · 2 = <b>24 cm³</b>",
+    maal: "Trappen: km – hm – dam – m – dm – cm – mm. Ned ad trappen: · 10 pr. trin, op: : 10.<br>Eksempler: 250 cm = 2,5 m · 1,5 kg = 1500 g · 500 ml = 0,5 l · 90 min = 1,5 timer · 1 m² = 10.000 cm² · 1 dm³ = 1 l · m/s · 3,6 = km/t",
+    regnehist: "1) Læs og find spørgsmålet. 2) Streg tallene under. 3) Vælg regneart: i alt → plus, tilbage → minus, hver/stykket → gange, deles → division. 4) Regn. 5) Svar med enhed.<br>Eksempel: 3 bøger à 45 kr., betaler 200 kr. → 3 · 45 = 135 → 200 − 135 = <b>65 kr.</b>"
+  };
+  return E[k] || "";
+}
 function lkLabel() { return RUN.combo >= 3 ? `LOCKED IN · COMBO ×${RUN.combo}` : "LOCKED IN"; }
 function showItem() {
   const it = RUN.items[RUN.i]; RUN.t0 = performance.now(); RUN.stage = "q"; RUN.hint = false; RUN.tries = 0;
   const dots = RUN.items.map((_, k) => `<b class="${k < RUN.i ? (RUN.res[k] ? "ok" : "no") : k === RUN.i ? "now" : ""}"></b>`).join("");
   let body = "";
   if (it.type === "spell") body = `<h2 style="font-size:22px">Lyt og skriv ordet</h2><button class="spk" id="spk" aria-label="Hør ordet"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.8 6a8.5 8.5 0 0 1 0 12"/></svg></button><div class="row" style="justify-content:center"><button class="ghost" id="slow">Langsomt</button><button class="ghost" id="word">Kun ordet</button></div>${inp("skriv her")}`;
-  if (it.type === "type") body = `<div class="prompt">${it.prompt}</div><div class="row" style="justify-content:center"><button class="ghost" id="hear">Hør svaret (hjælp)</button></div>${inp("skriv her")}`;
-  if (it.type === "num") body = `<div class="tip">${esc(it.sk)}</div><div class="prompt">${esc(it.q)}</div><div class="paper">✏️ Regn på papir – skriv kun svaret${it.hint ? " · " + esc(it.hint) : ""}</div><div class="row" style="justify-content:center"><button class="ghost" id="read">Læs op</button></div><div class="row" style="justify-content:center">${["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}${inp("svar", "decimal")}${it.unit && !["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}</div>`;
-  if (it.type === "mc") body = `${it.passage ? `<div class="passage"><h3>${esc(it.passage.title)}</h3>${esc(it.passage.text)}</div><div class="row" style="justify-content:center"><button class="ghost" id="readp">Læs teksten op</button></div>` : ""}<div><div class="qk">${esc(it.sk)}</div><div class="prompt" style="font-size:clamp(20px,3vw,26px)">${esc(it.q)}</div></div><div class="row" style="justify-content:center"><button class="ghost" id="readq">Læs spørgsmålet op</button></div><div class="mc" id="mc">${(it.order = shuffle(it.o.map((_, k) => k))).map(k => `<button data-k="${k}">${esc(it.o[k])}</button>`).join("")}</div>`;
-  const st = stars(it);
-  app().innerHTML = `<div class="card play"><div class="lk" id="lk">${lkLabel()}</div><div class="dots">${dots}</div><div class="stars" title="Sværhedsgrad"><span>${"★".repeat(st)}</span><i>${"★".repeat(3 - st)}</i> ${["", "Let", "Mellem", "Svær"][st]} · ${ptsFor(it)} point</div>${body}
+  if (it.type === "type") body = `<div class="prompt">${it.prompt}</div>${it.skill.startsWith("da.gram") ? "" : `<div class="row" style="justify-content:center"><button class="ghost" id="hear">Hør svaret (hjælp)</button></div>`}${inp("skriv her")}`;
+  if (it.type === "num") body = `<div class="tip">${esc(it.sk)}</div><div class="prompt">${esc(it.q)}</div><div class="paper">✏️ Regn på papir – skriv kun svaret${it.hint ? " · " + esc(it.hint) : ""}</div>${it.q.length > 45 ? `<div class="tip">🔊 Brug IntoWords til at få opgaven læst op</div>` : ""}<div class="row" style="justify-content:center">${["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}${inp("svar", "decimal")}${it.unit && !["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}</div>`;
+  if (it.type === "mc") body = `${it.passage ? `<div class="passage"><h3>${esc(it.passage.title)}</h3>${esc(it.passage.text)}</div><div class="tip">🔊 Brug IntoWords til at få teksten læst op</div>` : ""}<div><div class="qk">${esc(it.sk)}</div><div class="prompt" style="font-size:clamp(20px,3vw,26px)">${esc(it.q)}</div></div><div class="mc" id="mc">${(it.order = shuffle(it.o.map((_, k) => k))).map(k => `<button data-k="${k}">${esc(it.o[k])}</button>`).join("")}</div>`;
+  const st = stars(it), ex = example(it);
+  const exb = ex ? `<div><button class="ghost" id="exb">💡 ${it.subj === "matematik" ? "Vis eksempel" : "Vis reglen"}</button><div class="exbox" id="exbox" hidden>${ex}</div></div>` : "";
+  app().innerHTML = `<div class="card play"><div class="lk" id="lk">${lkLabel()}</div><div class="dots">${dots}</div><div class="stars" title="Sværhedsgrad"><span>${"★".repeat(st)}</span><i>${"★".repeat(3 - st)}</i> ${["", "Let", "Mellem", "Svær"][st]} · ${ptsFor(it)} point</div>${body}${exb}
    ${it.type !== "mc" ? `<div class="row" style="justify-content:center"><button class="main" id="chk">Tjek</button></div>` : ""}<div class="fb" id="fb" aria-live="polite"></div>
    <div class="row" style="justify-content:center"><button class="ghost" id="quit">Stop blokken</button></div></div>`;
   $("#quit").onclick = () => vHome();
+  if ($("#exb")) $("#exb").onclick = () => { RUN.hint = true; $("#exbox").hidden = false; $("#exb").hidden = true; };
   if (it.type === "spell") { const p = [it.sent, it.a, it.a]; $("#spk").onclick = () => say(p, "da"); $("#slow").onclick = () => say([it.a], "da", 0.6); $("#word").onclick = () => say([it.a], "da"); setTimeout(() => RUN && RUN.items[RUN.i] === it && say(p, "da"), 300); }
-  if (it.type === "type") $("#hear").onclick = () => { RUN.hint = true; say([it.hear], it.lang); };
-  if (it.type === "num") $("#read").onclick = () => say([it.q.replace("·", "gange").replace("−", "minus").replace(":", "divideret med")], "da", 0.95);
+  if (it.type === "type" && $("#hear")) $("#hear").onclick = () => { RUN.hint = true; say([it.hear], it.lang); };
   if (it.type === "mc") {
-    if (it.passage) $("#readp").onclick = () => say([it.passage.title, it.passage.text], "da", 0.95);
-    $("#readq").onclick = () => say([it.q, ...it.order.map(k => it.o[k])], "da", 0.95);
     $("#mc").onclick = e => { const b = e.target.closest("button[data-k]"); if (b && RUN.stage === "q") answerMC(+b.dataset.k); };
   } else {
     const a = $("#ans"); a.focus();
@@ -387,7 +499,7 @@ function finishBlock() {
   const d = P.days[day()] = P.days[day()] || { b: [], done: false };
   if (RUN.idx >= 0 && !d.b.includes(RUN.idx)) d.b.push(RUN.idx);
   let sb = null;
-  if (!d.done && d.b.length >= 4) {
+  if (!d.done && d.b.length >= dayPlan(P).length) {
     d.done = true;
     if (P.last !== day()) { P.streak = alive(P) ? P.streak + 1 : 1; P.best = Math.max(P.best, P.streak); P.last = day(); }
     const b = sbonus(P.streak); sb = b; P.coins += b.base + b.ms; RUN.coins += b.base + b.ms;
@@ -494,7 +606,8 @@ function vFar() {
 window.__LI_TEST = { start: (i, k) => { P = S.profiles[i]; top(); startBlock(k, -1); }, numOk, norm, stars, ptsFor: it => ptsFor(it), cur: () => RUN && RUN.items[RUN.i], state: () => S, alive, dayPlan, lvl };
 
 /* ---------------- start ---------------- */
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!TESTMODE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if (TESTMODE && !S.profiles.length) { S.pin = "0000"; S.profiles = [newProfile("Test 6. kl.", 6), newProfile("Test 8. kl.", 8)]; save(); }
 if (!S.profiles.length) vSetup(); else vWho();
 flush();
 }
