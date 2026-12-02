@@ -14,6 +14,8 @@ const COLORS = ["#ff6b4a", "#2aa3bd", "#8a5cf6", "#1d8a52"];
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
 if (!S) S = { pin: "", gurl: "", profiles: [], log: [], queue: [] };
+const PTS0 = { ret: 10, svaer: 20, blok: 10, fejlfri: 15, dag: 25, streak: 10, streakMax: 7 };
+const PT = () => Object.assign({}, PTS0, S.pts || {});
 const save = () => { try { if (S.log.length > 20000) S.log = S.log.slice(-20000); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 let P = null;      // aktiv profil
 let RUN = null;    // aktiv blok
@@ -35,7 +37,8 @@ function alive(p) {
   return true;
 }
 const MS = { 3: 50, 7: 100, 14: 200, 30: 500 };
-const sbonus = n => ({ base: Math.min(n, 7) * 10, ms: MS[n] || 0 });
+const sbonus = n => { const t = PT(); return { base: Math.min(n, t.streakMax) * t.streak + t.dag, ms: MS[n] || 0 }; };
+const ptsFor = lv => Math.round(PT().ret * (1 + PT().svaer / 100 * ((lv || 1) - 1)));
 
 const BG = [
   { id: "first", n: "First lock-in", d: "Gennemfør første blok", c: p => p.blocksDone >= 1, col: "#2aa3bd" },
@@ -296,7 +299,7 @@ function gotRight(it, first) {
   const ms = Math.round(performance.now() - RUN.t0);
   if (first) {
     RUN.combo++; P.maxCombo = Math.max(P.maxCombo, RUN.combo);
-    const cb = RUN.combo >= 3 ? RUN.combo - 1 : 0, g = 10 + cb + ((P.miss[it.key] || 0) > 0 ? 5 : 0);
+    const cb = RUN.combo >= 3 ? RUN.combo - 1 : 0, g = ptsFor(it.lv || getLv(it.skill)) + cb + ((P.miss[it.key] || 0) > 0 ? 5 : 0);
     if ((P.miss[it.key] || 0) > 0) { P.miss[it.key]--; P.fixed++; }
     RUN.res[RUN.i] = 1; RUN.coins += g; P.coins += g; P.xp += 15; P.right++;
     log(it, 1, ms, RUN.hint); const ch = adapt(it.skill, 1); if (ch) RUN.lvChanges.push([it.sk, ch]);
@@ -344,8 +347,8 @@ function answerMC(k) {
 }
 function finishBlock() {
   const r = RUN.res.filter(Boolean).length, n = RUN.items.length;
-  P.blocksDone++; RUN.coins += 10; P.coins += 10;
-  if (r === n) { P.perfect++; P.coins += 15; RUN.coins += 15; }
+  const T = PT(); P.blocksDone++; RUN.coins += T.blok; P.coins += T.blok;
+  if (r === n) { P.perfect++; P.coins += T.fejlfri; RUN.coins += T.fejlfri; }
   const d = P.days[day()] = P.days[day()] || { b: [], done: false };
   if (RUN.idx >= 0 && !d.b.includes(RUN.idx)) d.b.push(RUN.idx);
   let sb = null;
@@ -413,6 +416,18 @@ function vFar() {
       <div class="row" style="margin-top:10px"><button class="main" data-sv="${i}">Gem</button></div></details></div>`;
   }).join("");
   app().innerHTML = `<div class="row" style="margin-bottom:14px"><h2 style="font-size:32px;margin-right:auto">Fars side</h2><button class="ghost" id="bk">Tilbage</button></div>${prof}
+   <div class="card"><h3 style="font-size:22px">Pointsystem</h3><p class="tip">Gælder for begge børn. Mønterne bruges i præmiekisten.</p>
+    <div class="grid2" style="gap:12px">
+     <label>Mønter pr. rigtigt svar (niveau 1)<input type="number" min="0" id="p_ret" value="${PT().ret}"></label>
+     <label>Ekstra pr. sværhedsniveau (%)<input type="number" min="0" id="p_svaer" value="${PT().svaer}"></label>
+     <label>Bonus for en færdig blok<input type="number" min="0" id="p_blok" value="${PT().blok}"></label>
+     <label>Ekstra bonus for en fejlfri blok<input type="number" min="0" id="p_fejlfri" value="${PT().fejlfri}"></label>
+     <label>Bonus for at klare hele dagen<input type="number" min="0" id="p_dag" value="${PT().dag}"></label>
+     <label>Streak-bonus pr. dag i træk<input type="number" min="0" id="p_streak" value="${PT().streak}"></label>
+     <label>Streak-bonus stiger op til dag nr.<input type="number" min="1" id="p_streakMax" value="${PT().streakMax}"></label>
+    </div>
+    <p class="tip" id="p_ex" style="margin-top:12px"></p>
+    <div class="row"><button class="main" id="p_sv">Gem pointsystem</button><button class="ghost" id="p_rs">Standard</button></div></div>
    <div class="card"><h3 style="font-size:22px">Google-ark</h3><p class="tip">Alle svar sendes automatisk hertil, så Claude kan følge udviklingen. ${S.queue.length} svar venter på at blive sendt.</p>
     <div class="row"><input id="gurl" style="flex:1;min-width:260px" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.gurl)}"><button class="main" id="gsv">Gem</button><button class="ghost" id="gsend">Send nu</button></div></div>
    <div class="card"><h3 style="font-size:22px">Andet</h3><div class="row"><button class="ghost" id="addp">Tilføj barn</button><button class="ghost" id="csv">Kopiér alle data (CSV)</button><button class="ghost" id="chpin">Skift kode</button></div></div>`;
@@ -424,6 +439,12 @@ function vFar() {
     p.prizes = app().querySelector(`[data-pr="${i}"]`).value.split("\n").map(l => l.split(";")).filter(x => x[0] && x[0].trim()).map(([n, c]) => ({ n: n.trim(), c: Math.max(1, parseInt(c) || 100), got: (p.prizes.find(o => o.n === n.trim()) || {}).got || 0 }));
     save(); toast("Gemt."); vFar();
   });
+  const pIds = Object.keys(PTS0);
+  const readP = () => { const o = {}; pIds.forEach(k => { const v = parseInt($("#p_" + k).value); o[k] = isFinite(v) && v >= 0 ? v : PTS0[k]; }); o.streakMax = Math.max(1, o.streakMax); return o; };
+  const ex = () => { const o = readP(), r = lv => Math.round(o.ret * (1 + o.svaer / 100 * (lv - 1))); const day = 24 * r(2) + 4 * o.blok + o.dag + Math.min(3, o.streakMax) * o.streak; $("#p_ex").textContent = `Rigtigt svar: niveau 1 = ${r(1)}, niveau 3 = ${r(3)}, niveau 5 = ${r(5)} mønter (+ combo-bonus). En god dag med 24 rigtige på niveau 2 og 3 dages streak giver ca. ${day} mønter.`; };
+  pIds.forEach(k => $("#p_" + k).addEventListener("input", ex)); ex();
+  $("#p_sv").onclick = () => { S.pts = readP(); save(); toast("Pointsystem gemt."); };
+  $("#p_rs").onclick = () => { delete S.pts; save(); toast("Standard gendannet."); vFar(); };
   $("#gsv").onclick = () => { S.gurl = $("#gurl").value.trim(); save(); toast("Gemt."); flush(); };
   $("#gsend").onclick = async () => { S.gurl = $("#gurl").value.trim(); save(); if (!S.queue.length) { S.queue.push({ t: new Date().toISOString(), p: "TEST", g: 0, s: "test", k: "test", i: "forbindelsestest", ok: 1, ms: 0, h: 0, lv: 0 }); } await flush(); toast("Sendt – tjek arket."); vFar(); };
   $("#addp").onclick = () => { S.profiles.push(newProfile("Nyt barn", 6)); save(); vFar(); };
