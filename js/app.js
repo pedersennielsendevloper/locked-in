@@ -16,14 +16,14 @@ try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = nul
 if (!S) S = { pin: "", gurl: "", profiles: [], log: [], queue: [] };
 const PTS0 = { s1: 10, s2: 15, s3: 25, svaer: 10, blok: 10, fejlfri: 15, dag: 25, streak: 10, streakMax: 7 };
 const PT = () => Object.assign({}, PTS0, S.pts || {});
-const save = () => { try { if (S.log.length > 20000) S.log = S.log.slice(-20000); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { if (S.log.length > 8000) S.log = S.log.slice(-8000); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 let P = null;      // aktiv profil
 let RUN = null;    // aktiv blok
 let VIEW = "who";
 
 function newProfile(name, grade) {
   return { id: "p" + Date.now() + Math.floor(Math.random() * 1000), name, grade: grade >= 8 ? 8 : 6, xp: 0, coins: 0, streak: 0, best: 0, last: "", days: {}, badges: [], lv: {}, rec: {}, miss: {}, jk: [], maxCombo: 0, right: 0, fixed: 0, perfect: 0, blocksDone: 0,
-    prizes: [{ n: "Ekstra skærmtid 1 time", c: 150, got: 0 }, { n: "Vælg aftensmad", c: 250, got: 0 }, { n: "Biograftur", c: 600, got: 0 }] };
+    prizes: [{ n: "Ekstra skærmtid 1 time", c: 800, got: 0 }, { n: "Vælg aftensmad", c: 1500, got: 0 }, { n: "Biograftur", c: 5000, got: 0 }] };
 }
 
 /* ---------------- levels / streak ---------------- */
@@ -39,7 +39,7 @@ function alive(p) {
 const MS = { 3: 50, 7: 100, 14: 200, 30: 500 };
 const sbonus = n => { const t = PT(); return { base: Math.min(n, t.streakMax) * t.streak + t.dag, ms: MS[n] || 0 }; };
 /* sværhedsgrad 1-3 stjerner pr. opgave – som pointfordeling til en prøve */
-const MTIER = { plus: 1, minus: 1, gange: 2, div: 2, broek: 2, procent: 2, statistik: 2, areal: 2, ligning: 2, funktion: 3, pyth: 3, regnehist: 2 };
+const MTIER = { plus: 1, minus: 1, gange: 2, div: 2, broek: 2, procent: 2, statistik: 2, areal: 2, ligning: 2, funktion: 3, pyth: 3, regnehist: 2, maal: 2 };
 function stars(it) {
   if (it.subj === "matematik") { const k = it.skill.slice(3); let t = MTIER[k] || 2; if ((it.lv || 1) >= 4) t++; if (k === "gange") t = /^\d{2,} · \d{2,}/.test(it.q) ? 3 : (it.lv || 1) <= 2 ? 1 : 2; if (k === "div" && (it.lv || 1) <= 1) t = 1; return Math.min(3, t); }
   if (it.type === "mc") return it.skill === "da.laes.mellem" ? 3 : it.skill === "da.laes.viden" || it.subj === "samfundsfag" ? 2 : 1;
@@ -107,7 +107,8 @@ async function flush() {
 setInterval(flush, 60000); window.addEventListener("online", flush);
 
 /* ---------------- adaptiv sværhed ---------------- */
-const getLv = k => P.lv[k] || 1;
+/* startniveau i matematik svarer til opgavearkene: 6. kl. starter på 2, 8. kl. på 3 */
+const getLv = k => P.lv[k] || (k.startsWith("ma.") ? (P.grade === 8 ? 3 : 2) : 1);
 function adapt(k, ok) {
   const r = (P.rec[k] = (P.rec[k] || []).concat(ok ? 1 : 0).slice(-6));
   if (r.length >= 6) {
@@ -119,14 +120,10 @@ function adapt(k, ok) {
 }
 
 /* ---------------- blokke ---------------- */
-function dayPlan(p) {
-  const n = Object.keys(p.days).filter(d => p.days[d].done).length + (p.days[day()] && p.days[day()].done ? -1 : 0);
-  const dansk = n % 2 === 0 ? "stave" : "laes";
-  const rot = p.grade === 8 ? ["tysk", "samf", "tysk", "mat2"][n % 4] : ["tysk", "laes", "tysk", "mat2"][n % 4];
-  return [dansk, "mat", "eng", rot === "laes" && dansk === "laes" ? "stave" : rot];
-}
-const BL = { stave: ["Dansk · stavning", "8 ord – hør og skriv"], laes: ["Dansk · læsning", "Læs en tekst og svar på 4 spørgsmål"], mat: ["Matematik", "Regn på papir, skriv svaret"], mat2: ["Matematik ekstra", "Regn på papir, skriv svaret"], eng: ["Engelsk", "Gloser og grammatik"], tysk: ["Tysk", "Gloser og verber"], samf: ["Samfundsfag", "Fagbegreber"] };
-const TIP = { stave: "Brug IntoWords' ordforslag, mens du skriver – ligesom til prøven.", laes: "Få teksten læst op med IntoWords eller knappen 'Læs op'. Læs spørgsmålet, før du svarer.", mat: "Regn i dit kladdehæfte. Skriv kun facit her. Brug oplæsning på regnehistorierne.", mat2: "Regn i dit kladdehæfte. Skriv kun facit her.", eng: "Brug engelske ordforslag i IntoWords.", tysk: "Skift IntoWords til tysk, hvis du vil have ordforslag.", samf: "Få spørgsmålet læst op, hvis teksten er lang." };
+/* Fokus: dansk og matematik – som opgavearkene */
+function dayPlan(p) { return ["stave", "regn", "blandet"]; }
+const BL = { stave: ["Dansk · stavning", "20 ord – hør og skriv"], regn: ["Matematik · regnearter", "4 plus, 4 minus, 4 gange, 4 division"], blandet: ["Matematik · blandet", "Brøk, mål, regnehistorier og geometri"], laes: ["Dansk · læsning", "Læs en tekst og svar på 4 spørgsmål"], mat: ["Matematik", "Regn på papir, skriv svaret"], mat2: ["Matematik ekstra", "Regn på papir, skriv svaret"], eng: ["Engelsk", "Gloser og grammatik"], tysk: ["Tysk", "Gloser og verber"], samf: ["Samfundsfag", "Fagbegreber"] };
+const TIP = { regn: "Stil op i kladdehæftet – plus, minus, gange og division (slikkepinden). Skriv kun facit her.", blandet: "Regn i kladdehæftet. Få regnehistorierne læst op, hvis de er lange.", stave: "Brug IntoWords' ordforslag, mens du skriver – ligesom til prøven.", laes: "Få teksten læst op med IntoWords eller knappen 'Læs op'. Læs spørgsmålet, før du svarer.", mat: "Regn i dit kladdehæfte. Skriv kun facit her. Brug oplæsning på regnehistorierne.", mat2: "Regn i dit kladdehæfte. Skriv kun facit her.", eng: "Brug engelske ordforslag i IntoWords.", tysk: "Skift IntoWords til tysk, hvis du vil have ordforslag.", samf: "Få spørgsmålet læst op, hvis teksten er lang." };
 
 function missFirst(list, keyf, n) {
   const hard = list.filter(x => (P.miss[keyf(x)] || 0) > 0);
@@ -152,7 +149,7 @@ function makeBlock(kind) {
   const g = P.grade;
   if (kind === "stave") {
     const themes = C.STAVE[g], all = Object.entries(themes).flatMap(([id, t]) => t.w.map(w => ({ w, id, t: t.t })));
-    return missFirst(all, x => x.w[0], 8).map(x => ({ type: "spell", subj: "dansk", skill: "da.stave." + x.id, sk: x.t, key: x.w[0], a: x.w[0], sent: x.w[1], lang: "da" }));
+    return missFirst(all, x => x.w[0], 20).map(x => ({ type: "spell", subj: "dansk", skill: "da.stave." + x.id, sk: x.t, key: x.w[0], a: x.w[0], sent: x.w[1], lang: "da" }));
   }
   if (kind === "laes") {
     const seen = P.seenTexts || [], texts = C.LAES[g], t = texts.find(x => !seen.includes(x.id)) || pick(texts);
@@ -160,6 +157,19 @@ function makeBlock(kind) {
     return t.q.map((q, i) => ({ type: "mc", subj: "dansk", skill: "da.laes." + ["forforstaaelse", "staar", "mellem", "viden"][i], sk: q.k, key: t.id + "-" + i, passage: t, q: q.q, o: q.o, a: q.a, lang: "da" }));
   }
   if (kind === "mat" || kind === "mat2") return mathItems(6);
+  if (kind === "regn" || kind === "blandet") {
+    const mk = (k, lvOverride) => { const lv = lvOverride || getLv("ma." + k), q = M.G[k](lv, Math.random, g); return { type: "num", subj: "matematik", skill: "ma." + k, lv, key: q.q, q: q.q, a: q.a, unit: q.unit, hint: q.hint, sk: M.NAMES[k] }; };
+    if (kind === "regn") {
+      const out = [];
+      for (const k of ["plus", "minus", "gange", "div"]) for (let i = 0; i < 4; i++) out.push(mk(k));
+      /* sidste gangestykke er altid et stort (fx 23 · 27 eller 28 · 347) */
+      const R2 = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), x = R2(13, 49), y = g === 8 ? R2(125, 899) : R2(13, 49);
+      out[11] = { type: "num", subj: "matematik", skill: "ma.gange", lv: getLv("ma.gange"), key: `${x} · ${y}`, q: `${x} · ${y}`, a: x * y, sk: "Gange" };
+      return out;
+    }
+    const ks = g === 8 ? ["broek", "procent", "maal", "ligning", pick(["funktion", "pyth"]), "regnehist", "areal", "statistik"] : ["broek", "broek", "maal", "maal", "regnehist", "regnehist", "areal", "statistik"];
+    return ks.map(k => mk(k));
+  }
   if (kind === "eng") {
     const v = missFirst(C.EN_VOCAB[g], x => x[1], 5).map(x => ({ type: "type", subj: "engelsk", skill: "en.gloser", sk: "Gloser", key: x[1], prompt: `Skriv på engelsk: <b>${esc(x[0])}</b>`, a: x[1], lang: "en", hear: x[1] }));
     const gr = missFirst(C.EN_GRAM[g], x => x[2], 3).map(x => ({ type: "type", subj: "engelsk", skill: "en.grammatik", sk: "Grammatik", key: x[2] + "|" + x[0], prompt: `${esc(x[0]).replace("___", "<u>&nbsp;&nbsp;?&nbsp;&nbsp;</u>")}<br><span class="tip">(${esc(x[1])})</span>`, a: x[2], lang: "en", hear: x[0].replace("___", "blank") }));
@@ -180,8 +190,11 @@ function makeBlock(kind) {
 const norm = s => String(s).trim().replace(/\s+/g, " ").replace(/[.!?]$/, "").toLowerCase();
 function numOk(v, a) {
   if (typeof a === "string") return norm(v).replace(/[:,]/g, ".").replace(/^kl\.?\s*/, "") === a;
-  const x = parseFloat(String(v).replace(/\s/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".").replace(/[^\d.\-]/g, ""));
-  return isFinite(x) && Math.abs(x - a) < 0.011;
+  let t = String(v).replace(/[−–—]/g, "-").replace(/\s/g, "").replace(/^[a-z]+=/i, "").replace(/[^\d.,\-]/g, "");
+  const cands = [];
+  if (t.includes(",")) cands.push(t.replace(/\./g, "").replace(",", "."));   // dansk: 1.250,5
+  else { cands.push(t); cands.push(t.replace(/\./g, "")); }                   // 0.375 eller 1.440
+  return cands.some(c => { const x = parseFloat(c); return isFinite(x) && /\d/.test(c) && Math.abs(x - a) < 0.011; });
 }
 function diff(a, b) {
   const n = a.length, m = b.length, D = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
@@ -256,7 +269,7 @@ function vSetup() {
 function vWho() {
   P = null; RUN = null; top();
   app().innerHTML = `<h2 style="font-size:clamp(28px,4vw,40px);margin:6px 0 18px">Hvem skal locke in?</h2>
-  <div class="who">${S.profiles.map((p, i) => { const L = lvl(p.xp), d = p.days[day()]; return `<button class="pf" data-i="${i}"><div class="av" style="background:${COLORS[i % 4]}">${esc(p.name[0] || "?")}</div><h2>${esc(p.name)}</h2><div>Level ${L.l} · ${esc(title(L.l))}</div><div class="tip">Streak ${alive(p) ? p.streak : 0} · ${d && d.done ? "Dagens blokke klaret ✓" : d ? `${d.b.length} af 4 blokke i dag` : "Ikke startet i dag"}</div></button>`; }).join("")}</div>
+  <div class="who">${S.profiles.map((p, i) => { const L = lvl(p.xp), d = p.days[day()]; return `<button class="pf" data-i="${i}"><div class="av" style="background:${COLORS[i % 4]}">${esc(p.name[0] || "?")}</div><h2>${esc(p.name)}</h2><div>Level ${L.l} · ${esc(title(L.l))}</div><div class="tip">Streak ${alive(p) ? p.streak : 0} · ${d && d.done ? "Dagens blokke klaret ✓" : d ? `${d.b.length} af ${dayPlan(p).length} blokke i dag` : "Ikke startet i dag"}</div></button>`; }).join("")}</div>
   <div class="row" style="margin-top:28px"><button class="ghost" id="far">Fars side</button></div>`;
   app().querySelectorAll(".pf").forEach(b => b.onclick = () => { P = S.profiles[+b.dataset.i]; vHome(); });
   $("#far").onclick = vPin;
@@ -274,10 +287,10 @@ function vHome(tab) {
   const tb = $("#tb");
   if (tab === "dag") {
     tb.innerHTML = `<div class="card"><h2 style="font-size:clamp(26px,3.5vw,34px)">${d.done ? `Dagens blokke er klaret, ${esc(P.name)}. Du cookede!` : `Klar til at locke in, ${esc(P.name)}?`}</h2>
-     <p style="margin:8px 0 0">${d.done ? "Du kan tage en ekstra blok for flere mønter, hvis du vil." : d.b.length ? `Du har lavet ${d.b.length} af 4 blokke. Færdiggør dagen og få <b>+${b.base + b.ms} i streak-bonus</b>.` : `4 korte blokke, cirka 20 minutter. Lav dem alle i dag og få <b>+${b.base + b.ms} i streak-bonus</b>${b.ms ? " (milepæl!)" : ""}.`}</p>
+     <p style="margin:8px 0 0">${d.done ? "Du kan tage en ekstra blok for flere mønter, hvis du vil." : d.b.length ? `Du har lavet ${d.b.length} af ${plan.length} blokke. Færdiggør dagen og få <b>+${b.base + b.ms} i streak-bonus</b>.` : `${plan.length} blokke, cirka 25 minutter. Lav dem alle i dag og få <b>+${b.base + b.ms} i streak-bonus</b>${b.ms ? " (milepæl!)" : ""}.`}</p>
      <div class="blocks">${plan.map((k, i) => `<div class="bl ${d.b.includes(i) ? "done" : i === nx ? "now" : ""}"><b>${BL[k][0]}</b><small>${d.b.includes(i) ? "Klaret ✓" : BL[k][1]}</small></div>`).join("")}</div>
      <div class="row">${nx >= 0 ? `<button class="hot" id="go">Lock in · ${BL[plan[nx]][0]}</button>` : `<button class="main" id="extra">Ekstra blok</button>`}</div></div>`;
-    if (nx >= 0) $("#go").onclick = () => startBlock(plan[nx], nx); else $("#extra").onclick = () => startBlock(pick(["mat2", "stave", "eng", P.grade === 8 ? "samf" : "tysk"]), -1);
+    if (nx >= 0) $("#go").onclick = () => startBlock(plan[nx], nx); else $("#extra").onclick = () => startBlock(pick(["stave", "regn", "blandet"]), -1);
   } else if (tab === "lvl") {
     const L = lvl(P.xp); let acc = 0, need = 150; const out = [];
     for (let k = 1; k <= Math.max(8, L.l + 1); k++) { const st = k < L.l ? "got" : k === L.l ? "now" : ""; out.push(`<div class="lv ${st}"><small>Level ${k}${k > 1 ? ` · ${acc} XP` : ""}</small><b>${esc(title(k))}</b>${st === "now" ? `<small>${L.cur} / ${L.need} XP</small><div class="bar" style="background:var(--teal2)"><i style="width:${L.cur / L.need * 100}%;background:var(--coral)"></i></div>` : st === "got" ? "<small>Klaret ✓</small>" : `<small>+${25 * k} mønter</small>`}</div>`); acc += need; need = Math.round(need * 1.25); }
@@ -304,7 +317,7 @@ function showItem() {
   let body = "";
   if (it.type === "spell") body = `<h2 style="font-size:22px">Lyt og skriv ordet</h2><button class="spk" id="spk" aria-label="Hør ordet"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff"/><path d="M16 8.5a5 5 0 0 1 0 7"/><path d="M18.8 6a8.5 8.5 0 0 1 0 12"/></svg></button><div class="row" style="justify-content:center"><button class="ghost" id="slow">Langsomt</button><button class="ghost" id="word">Kun ordet</button></div>${inp("skriv her")}`;
   if (it.type === "type") body = `<div class="prompt">${it.prompt}</div><div class="row" style="justify-content:center"><button class="ghost" id="hear">Hør svaret (hjælp)</button></div>${inp("skriv her")}`;
-  if (it.type === "num") body = `<div class="tip">${esc(it.sk)}</div><div class="prompt">${esc(it.q)}</div><div class="paper">✏️ Regn på papir – skriv kun svaret${it.hint ? " · " + esc(it.hint) : ""}</div><div class="row" style="justify-content:center"><button class="ghost" id="read">Læs op</button></div><div class="row" style="justify-content:center">${inp("svar", "decimal")}${it.unit ? `<span class="unit">${esc(it.unit)}</span>` : ""}</div>`;
+  if (it.type === "num") body = `<div class="tip">${esc(it.sk)}</div><div class="prompt">${esc(it.q)}</div><div class="paper">✏️ Regn på papir – skriv kun svaret${it.hint ? " · " + esc(it.hint) : ""}</div><div class="row" style="justify-content:center"><button class="ghost" id="read">Læs op</button></div><div class="row" style="justify-content:center">${["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}${inp("svar", "decimal")}${it.unit && !["x =", "kl."].includes(it.unit) ? `<span class="unit">${esc(it.unit)}</span>` : ""}</div>`;
   if (it.type === "mc") body = `${it.passage ? `<div class="passage"><h3>${esc(it.passage.title)}</h3>${esc(it.passage.text)}</div><div class="row" style="justify-content:center"><button class="ghost" id="readp">Læs teksten op</button></div>` : ""}<div><div class="qk">${esc(it.sk)}</div><div class="prompt" style="font-size:clamp(20px,3vw,26px)">${esc(it.q)}</div></div><div class="row" style="justify-content:center"><button class="ghost" id="readq">Læs spørgsmålet op</button></div><div class="mc" id="mc">${(it.order = shuffle(it.o.map((_, k) => k))).map(k => `<button data-k="${k}">${esc(it.o[k])}</button>`).join("")}</div>`;
   const st = stars(it);
   app().innerHTML = `<div class="card play"><div class="lk" id="lk">${lkLabel()}</div><div class="dots">${dots}</div><div class="stars" title="Sværhedsgrad"><span>${"★".repeat(st)}</span><i>${"★".repeat(3 - st)}</i> ${["", "Let", "Mellem", "Svær"][st]} · ${ptsFor(it)} point</div>${body}
@@ -384,7 +397,7 @@ function finishBlock() {
   const d = P.days[day()] = P.days[day()] || { b: [], done: false };
   if (RUN.idx >= 0 && !d.b.includes(RUN.idx)) d.b.push(RUN.idx);
   let sb = null;
-  if (!d.done && d.b.length >= 4) {
+  if (!d.done && d.b.length >= dayPlan(P).length) {
     d.done = true;
     if (P.last !== day()) { P.streak = alive(P) ? P.streak + 1 : 1; P.best = Math.max(P.best, P.streak); P.last = day(); }
     const b = sbonus(P.streak); sb = b; P.coins += b.base + b.ms; RUN.coins += b.base + b.ms;
@@ -486,6 +499,9 @@ function vFar() {
   $("#chpin").onclick = () => { if ($("#np")) return; $("#chpin").insertAdjacentHTML("afterend", `<input id="np" inputmode="numeric" placeholder="ny kode" style="width:120px"><button class="main" id="npok">Gem kode</button>`); $("#npok").onclick = () => { const v2 = $("#np").value.trim(); if (v2) { S.pin = v2; save(); toast("Kode skiftet."); } }; };
   $("#csv").onclick = async () => { const h = "tid,navn,klasse,fag,færdighed,opgave,rigtig,ms,hjælp,niveau"; const csv = [h].concat(S.log.map(e => [e.t, e.p, e.g, e.s, e.k, JSON.stringify(e.i), e.ok, e.ms, e.h, e.lv].join(","))).join("\n"); try { await navigator.clipboard.writeText(csv); toast("Kopieret."); } catch (e) { toast("Kunne ikke kopiere."); } };
 }
+
+/* testkrog (bruges kun af automatiske tests) */
+window.__LI_TEST = { start: (i, k) => { P = S.profiles[i]; top(); startBlock(k, -1); }, numOk, norm, stars, ptsFor: it => ptsFor(it), cur: () => RUN && RUN.items[RUN.i], state: () => S, alive, dayPlan, lvl };
 
 /* ---------------- start ---------------- */
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
