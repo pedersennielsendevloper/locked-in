@@ -1,7 +1,7 @@
 /* Locked In – matematikopgaver. Hver generator: (lv 1-5, rnd) => {q, a, unit?, hint?} */
 "use strict";
 window.LI_MATH = (function () {
-  const R = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+  const R = (r, a, b) => { a = Math.ceil(a); b = Math.floor(b); return a + Math.floor(r() * (b - a + 1)); };
   const P = (r, arr) => arr[Math.floor(r() * arr.length)];
   const f = x => { const s = (Math.round(x * 1000) / 1000).toString(); return s.replace(".", ","); };
 

@@ -14,7 +14,7 @@ const COLORS = ["#ff6b4a", "#2aa3bd", "#8a5cf6", "#1d8a52"];
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; }
 if (!S) S = { pin: "", gurl: "", profiles: [], log: [], queue: [] };
-const PTS0 = { ret: 10, svaer: 20, blok: 10, fejlfri: 15, dag: 25, streak: 10, streakMax: 7 };
+const PTS0 = { s1: 10, s2: 15, s3: 25, svaer: 10, blok: 10, fejlfri: 15, dag: 25, streak: 10, streakMax: 7 };
 const PT = () => Object.assign({}, PTS0, S.pts || {});
 const save = () => { try { if (S.log.length > 20000) S.log = S.log.slice(-20000); localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 let P = null;      // aktiv profil
@@ -38,7 +38,15 @@ function alive(p) {
 }
 const MS = { 3: 50, 7: 100, 14: 200, 30: 500 };
 const sbonus = n => { const t = PT(); return { base: Math.min(n, t.streakMax) * t.streak + t.dag, ms: MS[n] || 0 }; };
-const ptsFor = lv => Math.round(PT().ret * (1 + PT().svaer / 100 * ((lv || 1) - 1)));
+/* sværhedsgrad 1-3 stjerner pr. opgave – som pointfordeling til en prøve */
+const MTIER = { plus: 1, minus: 1, gange: 2, div: 2, broek: 2, procent: 2, statistik: 2, areal: 2, ligning: 2, funktion: 3, pyth: 3, regnehist: 2 };
+function stars(it) {
+  if (it.subj === "matematik") { const k = it.skill.slice(3); let t = MTIER[k] || 2; if ((it.lv || 1) >= 4) t++; if (k === "gange") t = /^\d{2,} · \d{2,}/.test(it.q) ? 3 : (it.lv || 1) <= 2 ? 1 : 2; if (k === "div" && (it.lv || 1) <= 1) t = 1; return Math.min(3, t); }
+  if (it.type === "mc") return it.skill === "da.laes.mellem" ? 3 : it.skill === "da.laes.viden" || it.subj === "samfundsfag" ? 2 : 1;
+  if (it.skill === "en.grammatik" || it.skill === "de.verber") return /\s/.test(it.a) || it.a.length >= 7 ? 3 : 2;
+  const L = String(it.a).length; return L >= 10 || /\s/.test(it.a) ? 3 : L >= 6 ? 2 : 1;
+}
+const ptsFor = it => { const t = PT(), lv = it.lv || getLv(it.skill) || 1; return Math.round(t["s" + stars(it)] * (1 + t.svaer / 100 * (lv - 1))); };
 
 const BG = [
   { id: "first", n: "First lock-in", d: "Gennemfør første blok", c: p => p.blocksDone >= 1, col: "#2aa3bd" },
@@ -298,7 +306,8 @@ function showItem() {
   if (it.type === "type") body = `<div class="prompt">${it.prompt}</div><div class="row" style="justify-content:center"><button class="ghost" id="hear">Hør svaret (hjælp)</button></div>${inp("skriv her")}`;
   if (it.type === "num") body = `<div class="tip">${esc(it.sk)}</div><div class="prompt">${esc(it.q)}</div><div class="paper">✏️ Regn på papir – skriv kun svaret${it.hint ? " · " + esc(it.hint) : ""}</div><div class="row" style="justify-content:center"><button class="ghost" id="read">Læs op</button></div><div class="row" style="justify-content:center">${inp("svar", "decimal")}${it.unit ? `<span class="unit">${esc(it.unit)}</span>` : ""}</div>`;
   if (it.type === "mc") body = `${it.passage ? `<div class="passage"><h3>${esc(it.passage.title)}</h3>${esc(it.passage.text)}</div><div class="row" style="justify-content:center"><button class="ghost" id="readp">Læs teksten op</button></div>` : ""}<div><div class="qk">${esc(it.sk)}</div><div class="prompt" style="font-size:clamp(20px,3vw,26px)">${esc(it.q)}</div></div><div class="row" style="justify-content:center"><button class="ghost" id="readq">Læs spørgsmålet op</button></div><div class="mc" id="mc">${(it.order = shuffle(it.o.map((_, k) => k))).map(k => `<button data-k="${k}">${esc(it.o[k])}</button>`).join("")}</div>`;
-  app().innerHTML = `<div class="card play"><div class="lk" id="lk">${lkLabel()}</div><div class="dots">${dots}</div>${body}
+  const st = stars(it);
+  app().innerHTML = `<div class="card play"><div class="lk" id="lk">${lkLabel()}</div><div class="dots">${dots}</div><div class="stars" title="Sværhedsgrad"><span>${"★".repeat(st)}</span><i>${"★".repeat(3 - st)}</i> ${["", "Let", "Mellem", "Svær"][st]} · ${ptsFor(it)} point</div>${body}
    ${it.type !== "mc" ? `<div class="row" style="justify-content:center"><button class="main" id="chk">Tjek</button></div>` : ""}<div class="fb" id="fb" aria-live="polite"></div>
    <div class="row" style="justify-content:center"><button class="ghost" id="quit">Stop blokken</button></div></div>`;
   $("#quit").onclick = () => vHome();
@@ -322,13 +331,13 @@ function gotRight(it, first) {
   const ms = Math.round(performance.now() - RUN.t0), c0 = P.coins;
   if (first) {
     RUN.combo++; P.maxCombo = Math.max(P.maxCombo, RUN.combo);
-    const cb = RUN.combo >= 3 ? RUN.combo - 1 : 0, g = ptsFor(it.lv || getLv(it.skill)) + cb + ((P.miss[it.key] || 0) > 0 ? 5 : 0);
+    const cb = RUN.combo >= 3 ? RUN.combo - 1 : 0, g = ptsFor(it) + cb + ((P.miss[it.key] || 0) > 0 ? 5 : 0);
     if ((P.miss[it.key] || 0) > 0) { P.miss[it.key]--; P.fixed++; }
     RUN.res[RUN.i] = 1; RUN.coins += g; P.coins += g; P.xp += 15; P.right++;
     log(it, 1, ms, RUN.hint); const ch = adapt(it.skill, 1); if (ch) RUN.lvChanges.push([it.sk, ch]);
     $("#fb").innerHTML = `<div class="good">${esc(praise())} +${g}</div>${RUN.combo >= 3 ? `<div class="tip">Combo ×${RUN.combo} – bonus +${cb}</div>` : ""}`;
     confetti(12); chime(RUN.combo); flyCoins(g);
-  } else { const h = Math.max(1, Math.round(ptsFor(it.lv || getLv(it.skill)) / 2)); RUN.coins += h; P.coins += h; P.xp += 5; $("#fb").innerHTML = `<div class="good">Fikset. Stadig locked in. +${h}</div>`; chime(0); flyCoins(h); }
+  } else { const h = Math.max(1, Math.round(ptsFor(it) / 2)); RUN.coins += h; P.coins += h; P.xp += 5; $("#fb").innerHTML = `<div class="good">Fikset. Stadig locked in. +${h}</div>`; chime(0); flyCoins(h); }
   $("#lk").textContent = lkLabel(); nextBtn(); save(); top(); $("#coins").textContent = c0;
 }
 function gotWrong(it) {
@@ -357,7 +366,7 @@ function check() {
   if (RUN.stage === "q") {
     if (ok) { gotRight(it, true); return; }
     gotWrong(it);
-    $("#fb").innerHTML = `<div>Tæt på – lock in igen. Sådan staves det:</div><div class="w">${diff(v.trim(), it.a)}</div><div class="tip">Skriv det rigtigt én gang – så får du ${Math.max(1, Math.round(ptsFor(it.lv || getLv(it.skill)) / 2))} mønter.</div>`;
+    $("#fb").innerHTML = `<div>Tæt på – lock in igen. Sådan staves det:</div><div class="w">${diff(v.trim(), it.a)}</div><div class="tip">Skriv det rigtigt én gang – så får du ${Math.max(1, Math.round(ptsFor(it) / 2))} mønter.</div>`;
     $("#ans").value = ""; RUN.stage = "copy"; $("#ans").focus();
   } else if (RUN.stage === "copy") {
     if (ok) gotRight(it, false); else { $("#ans").value = ""; $("#fb").querySelector(".tip").textContent = `Kig godt efter: ${it.a}`; }
@@ -441,8 +450,10 @@ function vFar() {
   app().innerHTML = `<div class="row" style="margin-bottom:14px"><h2 style="font-size:32px;margin-right:auto">Fars side</h2><button class="ghost" id="bk">Tilbage</button></div>${prof}
    <div class="card"><h3 style="font-size:22px">Pointsystem</h3><p class="tip">Gælder for begge børn. Mønterne bruges i præmiekisten.</p>
     <div class="grid2" style="gap:12px">
-     <label>Mønter pr. rigtigt svar (niveau 1)<input type="number" min="0" id="p_ret" value="${PT().ret}"></label>
-     <label>Ekstra pr. sværhedsniveau (%)<input type="number" min="0" id="p_svaer" value="${PT().svaer}"></label>
+     <label>★ Let opgave – mønter<input type="number" min="0" id="p_s1" value="${PT().s1}"></label>
+     <label>★★ Mellem opgave – mønter<input type="number" min="0" id="p_s2" value="${PT().s2}"></label>
+     <label>★★★ Svær opgave – mønter<input type="number" min="0" id="p_s3" value="${PT().s3}"></label>
+     <label>Ekstra pr. niveau, barnet er rykket op (%)<input type="number" min="0" id="p_svaer" value="${PT().svaer}"></label>
      <label>Bonus for en færdig blok<input type="number" min="0" id="p_blok" value="${PT().blok}"></label>
      <label>Ekstra bonus for en fejlfri blok<input type="number" min="0" id="p_fejlfri" value="${PT().fejlfri}"></label>
      <label>Bonus for at klare hele dagen<input type="number" min="0" id="p_dag" value="${PT().dag}"></label>
@@ -465,7 +476,7 @@ function vFar() {
   });
   const pIds = Object.keys(PTS0);
   const readP = () => { const o = {}; pIds.forEach(k => { const v = parseInt($("#p_" + k).value); o[k] = isFinite(v) && v >= 0 ? v : PTS0[k]; }); o.streakMax = Math.max(1, o.streakMax); return o; };
-  const ex = () => { const o = readP(), r = lv => Math.round(o.ret * (1 + o.svaer / 100 * (lv - 1))); const day = 24 * r(2) + 4 * o.blok + o.dag + Math.min(3, o.streakMax) * o.streak; $("#p_ex").textContent = `Rigtigt svar: niveau 1 = ${r(1)}, niveau 3 = ${r(3)}, niveau 5 = ${r(5)} mønter (+ combo-bonus). En god dag med 24 rigtige på niveau 2 og 3 dages streak giver ca. ${day} mønter.`; };
+  const ex = () => { const o = readP(), r = (s, lv) => Math.round(o["s" + s] * (1 + o.svaer / 100 * (lv - 1))); const day = 8 * (r(1, 2) + r(2, 2) + r(3, 2)) + 4 * o.blok + o.dag + Math.min(3, o.streakMax) * o.streak; $("#p_ex").textContent = `På niveau 1: let ${r(1, 1)}, mellem ${r(2, 1)}, svær ${r(3, 1)} mønter. På niveau 3: let ${r(1, 3)}, mellem ${r(2, 3)}, svær ${r(3, 3)}. En god dag (24 rigtige, blandet sværhed, niveau 2, 3 dages streak) giver ca. ${day} mønter.`; };
   pIds.forEach(k => $("#p_" + k).addEventListener("input", ex)); ex();
   $("#p_sv").onclick = () => { S.pts = readP(); S.sound = $("#p_snd").checked; save(); toast("Pointsystem gemt."); };
   $("#p_rs").onclick = () => { delete S.pts; save(); toast("Standard gendannet."); vFar(); };
