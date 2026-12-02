@@ -141,11 +141,93 @@ window.LI_CONTENT = (function () {
     { tema:"Kriminalitet", q:"Hvad er 'præventiv' kriminalitetsbekæmpelse?", o:["At forebygge, at kriminalitet sker","At straffe hårdere","At bygge flere fængsler","At ændre loven bagefter"], a:0 }
   ];
 
+  /* ---------- GRAMMATIK OG TEGNSÆTNING ----------
+     type "t": skriv ordet (p = sætning med ___, h = hjælp i parentes)
+     type "m": vælg det rigtige (q = spørgsmål, o = muligheder, a = rigtigt index) */
+  const GRAM = {
+    6: [
+      { k: "nutid", t: 1, p: "Hun ___ hver morgen.", h: "løbe – nutid", a: "løber" },
+      { k: "nutid", t: 1, p: "Han ___ en bog lige nu.", h: "læse – nutid", a: "læser" },
+      { k: "nutid", t: 1, p: "De ___ meget sjove.", h: "være – nutid", a: "er" },
+      { k: "datid", t: 1, p: "Vi ___ fodbold i går.", h: "spille – datid", a: "spillede" },
+      { k: "datid", t: 1, p: "Jeg ___ en is i går.", h: "spise – datid", a: "spiste" },
+      { k: "datid", t: 1, p: "Hun ___ hjem klokken tre i går.", h: "gå – datid", a: "gik" },
+      { k: "datid", t: 1, p: "Han ___ på sin cykel i går.", h: "køre – datid", a: "kørte" },
+      { k: "flertal", t: 1, p: "Jeg har to ___.", h: "bog – flertal", a: "bøger" },
+      { k: "flertal", t: 1, p: "Der leger tre ___ i haven.", h: "barn – flertal", a: "børn" },
+      { k: "flertal", t: 1, p: "Vi så fire ___ i skoven.", h: "fugl – flertal", a: "fugle" },
+      { k: "flertal", t: 1, p: "Han har to ___.", h: "bror – flertal", a: "brødre" },
+      { k: "ligge", q: "Katten ___ på sofaen.", o: ["ligger", "lægger"], a: 0 },
+      { k: "ligge", q: "Jeg ___ bogen på bordet.", o: ["lægger", "ligger"], a: 0 },
+      { k: "navnemaade", q: "Jeg kan godt lide at ___.", o: ["læse", "læser"], a: 0 },
+      { k: "navnemaade", q: "Hun ___ altid sine lektier.", o: ["laver", "lave"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er ordet 'hund'?", o: ["Navneord", "Udsagnsord", "Tillægsord"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er ordet 'løbe'?", o: ["Udsagnsord", "Navneord", "Tillægsord"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er ordet 'grøn'?", o: ["Tillægsord", "Navneord", "Udsagnsord"], a: 0 },
+      { k: "stort", q: "Hvilken sætning er skrevet rigtigt?", o: ["Vi skal til Aarhus på mandag.", "Vi skal til aarhus på Mandag.", "Vi skal til Aarhus på Mandag."], a: 0 },
+      { k: "stort", q: "Hvilken sætning er skrevet rigtigt?", o: ["Mads taler dansk og engelsk.", "Mads taler Dansk og Engelsk.", "mads taler dansk og engelsk."], a: 0 },
+      { k: "stort", q: "Hvilken sætning er skrevet rigtigt?", o: ["Vi gik hjem. Det var koldt.", "Vi gik hjem. det var koldt.", "vi gik hjem. Det var koldt."], a: 0 },
+      { k: "tegn", q: "Hvilket tegn skal stå til sidst? »Hvor bor du«", o: ["?", ".", "!"], a: 0 },
+      { k: "tegn", q: "Hvilket tegn skal stå til sidst? »Pas på, bilen kommer«", o: ["!", "?"], a: 0 },
+      { k: "komma", q: "Hvor står kommaet rigtigt?", o: ["Jeg købte æbler, pærer og bananer.", "Jeg købte æbler pærer, og bananer.", "Jeg købte, æbler pærer og bananer."], a: 0 },
+      { k: "komma", q: "Hvor står kommaet rigtigt?", o: ["Når det regner, bliver vi inde.", "Når det regner bliver, vi inde.", "Når, det regner bliver vi inde."], a: 0 },
+      { k: "sammensat", q: "Hvordan staves ordet rigtigt?", o: ["fodboldkamp", "fodbold kamp", "fod-boldkamp"], a: 0 },
+      { k: "sammensat", q: "Hvordan staves ordet rigtigt?", o: ["skoletaske", "skole taske", "skole-taske"], a: 0 }
+    ],
+    8: [
+      { k: "datid", t: 1, p: "Hun ___ læreren om hjælp i går.", h: "spørge – datid", a: "spurgte" },
+      { k: "datid", t: 1, p: "Han ___ mig sandheden.", h: "fortælle – datid", a: "fortalte" },
+      { k: "datid", t: 1, p: "Vi ___ den billigste.", h: "vælge – datid", a: "valgte" },
+      { k: "datid", t: 1, p: "Han ___ ikke, hvad han skulle sige.", h: "vide – datid", a: "vidste" },
+      { k: "datid", t: 1, p: "Hvad ___ du i weekenden?", h: "gøre – datid", a: "gjorde" },
+      { k: "foernutid", t: 1, p: "Jeg har ___ hele bogen.", h: "læse – har ...", a: "læst" },
+      { k: "foernutid", t: 1, p: "Hun har ___ hele dagen.", h: "arbejde – har ...", a: "arbejdet" },
+      { k: "flertal", t: 1, p: "Jeg har to ___.", h: "søster – flertal", a: "søstre" },
+      { k: "flertal", t: 1, p: "Hun har tre ___.", h: "datter – flertal", a: "døtre" },
+      { k: "flertal", t: 1, p: "___ holder på vejen.", h: "bil – bestemt flertal", a: "bilerne" },
+      { k: "grad", t: 1, p: "Han er ___ end mig.", h: "høj – højere grad", a: "højere" },
+      { k: "grad", t: 1, p: "Det er den ___ film, jeg har set.", h: "god – højeste grad", a: "bedste" },
+      { k: "ligge", q: "Han ___ sig på sofaen.", o: ["lagde", "lå"], a: 0 },
+      { k: "ligge", q: "Telefonen ___ på bordet hele dagen.", o: ["lå", "lagde"], a: 0 },
+      { k: "nogle", q: "Er der ___ hjemme?", o: ["nogen", "nogle"], a: 0 },
+      { k: "nogle", q: "Jeg har ___ gode venner.", o: ["nogle", "nogen"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er 'hurtigt' i sætningen »Hun løb hurtigt«?", o: ["Biord", "Tillægsord", "Udsagnsord"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er ordet 'og'?", o: ["Bindeord", "Forholdsord", "Biord"], a: 0 },
+      { k: "ordklasse", q: "Hvilken ordklasse er ordet 'han'?", o: ["Stedord", "Navneord", "Biord"], a: 0 },
+      { k: "komma", q: "Hvilken sætning har rigtigt komma?", o: ["Hun ville gerne med, men hun var syg.", "Hun ville gerne med men, hun var syg.", "Hun ville, gerne med men hun var syg."], a: 0 },
+      { k: "komma", q: "Hvilken sætning har rigtigt komma?", o: ["Ja, det vil jeg gerne.", "Ja det, vil jeg gerne.", "Ja det vil, jeg gerne."], a: 0 },
+      { k: "komma", q: "Hvilken sætning har rigtigt komma?", o: ["Da vi kom hjem, var maden klar.", "Da vi kom hjem var, maden klar.", "Da, vi kom hjem var maden klar."], a: 0 },
+      { k: "stort", q: "Hvilken sætning er skrevet rigtigt?", o: ["Vi holder juleferie i december.", "Vi holder Juleferie i December.", "Vi holder juleferie i December."], a: 0 },
+      { k: "stort", q: "Hvilken sætning er skrevet rigtigt?", o: ["Hun er dansker, men hun taler flydende tysk.", "Hun er Dansker, men hun taler flydende Tysk.", "Hun er dansker, men hun taler flydende Tysk."], a: 0 },
+      { k: "genitiv", q: "Hvad er skrevet rigtigt?", o: ["Peters cykel", "Peter's cykel", "Peters' cykel"], a: 0 },
+      { k: "genitiv", q: "Hvad er skrevet rigtigt?", o: ["Klaus' bil", "Klauss bil", "Klaus's bil"], a: 0 },
+      { k: "sammensat", q: "Hvordan staves ordet rigtigt?", o: ["fodboldkamp", "fodbold kamp", "fod-boldkamp"], a: 0 },
+      { k: "sammensat", q: "Hvordan staves ordet rigtigt?", o: ["computerspil", "computer spil", "computer-spil"], a: 0 }
+    ]
+  };
+  const GRAM_NAMES = { nutid: "Nutid", datid: "Datid", foernutid: "Førnutid", flertal: "Flertal", grad: "Gradbøjning", ligge: "Ligge / lægge", navnemaade: "Navnemåde eller nutid", nogle: "Nogen / nogle", ordklasse: "Ordklasser", stort: "Stort eller lille bogstav", tegn: "Tegnsætning", komma: "Komma", sammensat: "Sammensatte ord", genitiv: "Ejefald (-s)" };
+  const GRAM_TIP = {
+    nutid: "Nutid ender næsten altid på -r: jeg løber, hun spiser, vi leger.",
+    datid: "Datid er det, der er sket: i dag spiller jeg → i går spillede jeg. Nogle verber er uregelmæssige: gå → gik, spørge → spurgte, vide → vidste.",
+    foernutid: "Efter 'har' bruger man førnutid: jeg har spist, hun har læst, vi har arbejdet.",
+    flertal: "Flertal: en bil → to biler → bilerne. Nogle ord skifter vokal: bog → bøger, bror → brødre, datter → døtre.",
+    grad: "høj → højere → højest. Uregelmæssige: god → bedre → bedst, stor → større → størst.",
+    ligge: "ligge = være i ro (ligger, lå). lægge = gøre noget med noget (lægger, lagde). Tip: kan du sætte 'noget' bagefter, er det lægge: jeg lægger noget.",
+    navnemaade: "Efter 'at', 'kan', 'skal', 'vil' og 'må' bruges navnemåden UDEN -r: at læse, jeg kan læse. Ellers nutid MED -r: jeg læser.",
+    nogle: "nogen = nogen som helst / en person, ofte i spørgsmål og nægtelser: Er der nogen? nogle = flere end én: Jeg har nogle venner.",
+    ordklasse: "Navneord = ting/personer (en hund). Udsagnsord = noget man gør (at løbe). Tillægsord = beskriver (grøn, stor). Biord = beskriver hvordan/hvor/hvornår (hurtigt, hjemme). Stedord = han, hun, den. Bindeord = og, men, fordi.",
+    stort: "Stort begyndelsesbogstav: navne (Ida, Aarhus, Danmark) og efter punktum. Lille: ugedage, måneder, sprog og nationaliteter (mandag, december, dansk, dansker).",
+    tegn: "Spørgsmål → ?   Udråb og ordrer → !   Almindelig sætning → .",
+    komma: "Komma ved opremsning (æbler, pærer og bananer), mellem to sætninger med 'men' (…, men …), efter en ledsætning først i sætningen (Når det regner, bliver vi inde) og efter 'ja/nej' (Ja, tak).",
+    sammensat: "Sammensatte ord skrives i ét ord: fodboldkamp, skoletaske, computerspil. Hjælp: siger man ordet med ét tryk, er det ét ord.",
+    genitiv: "Ejefald får bare -s uden apostrof: Peters cykel. Ender navnet på s, x eller z, sætter man kun apostrof: Klaus' bil."
+  };
+
   /* ---------- JOKES ---------- */
   const JOKES = [
     ["Hvorfor går fisk ikke i skole?","De er allerede i en stime."],["Hvad er gult og kan ikke svømme?","En gravko."],["Hvad er orange og kører op og ned?","En gulerod i en elevator."],["Hvad kalder man en bjørn uden tænder?","En gummibjørn."],["Hvad kalder man en hund med feber?","En hotdog."],["Hvad er en vampyrs yndlingsfrugt?","Blodappelsin."],["Hvad får man, hvis man krydser en snemand med en vampyr?","Frostbid."],["Hvad får man, hvis man krydser en ko med en trampolin?","En milkshake."],["Hvorfor er spøgelser så dårlige til at lyve?","Man kan se lige igennem dem."],["Hvorfor er matematikbogen altid ked af det?","Den har så mange problemer."],["Hvad sagde nullet til ottetallet?","Fedt bælte!"],["Hvad sagde havet til stranden?","Ingenting. Det vinkede bare."],["Hvad siger den ene væg til den anden?","Vi ses i hjørnet."],["Hvorfor gik computeren til lægen?","Den havde fået virus."],["Hvad kalder man en pingvin i ørkenen?","Fortabt."],["Læreren: \"Nævn to stedord.\" Eleven: \"Hvem, mig?\"","Læreren: \"Helt rigtigt!\""],["Læreren: \"Jeg har 5 æbler i den ene hånd og 6 i den anden. Hvad har jeg så?\"","Eleven: \"Kæmpe store hænder.\""],["Kunden: \"Tjener, der er en flue i min suppe!\"","Tjeneren: \"Bare rolig, den spiser ikke ret meget.\""],["Hvad sagde den ene snemand til den anden?","\"Kan du også lugte gulerødder?\""],["Hvorfor tog Rasmus en stige med i skole?","Han skulle op i overbygningen."],["Hvad sagde rensdyret, da det løb ind i juletræet?","\"Det var en stikkende bemærkning.\""],
     ["Why can't a bicycle stand up by itself?","It's two tired.",1],["What do you call a fake noodle?","An impasta.",1],["Why did the student eat his homework?","The teacher said it was a piece of cake.",1],["What do you call a snowman in July?","A puddle.",1],["Why are elevator jokes so good?","They work on many levels.",1],["Why don't eggs tell jokes?","They would crack each other up.",1],["How does a penguin build its house?","Igloos it together.",1]
   ];
 
-  return { STAVE, LAES, EN_VOCAB, EN_GRAM, DE_VOCAB, DE_VERB, SAMF, JOKES };
+  return { GRAM, GRAM_NAMES, GRAM_TIP, STAVE, LAES, EN_VOCAB, EN_GRAM, DE_VOCAB, DE_VERB, SAMF, JOKES };
 })();
