@@ -76,6 +76,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:7px 6px;b
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
 @media(prefers-reduced-motion:reduce){.cf{display:none}.spk.on{animation:none}}
 label{display:grid;gap:4px;font-size:15px;color:var(--mut)}
+.stars{font:600 15px Fredoka;color:var(--mut)}.stars span{color:#f0a500;font-size:20px;letter-spacing:2px}.stars i{color:var(--line);font-style:normal;font-size:20px;letter-spacing:2px}
 .pop{position:fixed;transform:translateX(-50%);font:700 44px Fredoka;color:var(--sun);-webkit-text-stroke:2px #b97f0c;z-index:10;pointer-events:none;animation:pop 1.2s ease-out forwards}
 @keyframes pop{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}20%{opacity:1;transform:translate(-50%,-10px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
 .fly{position:fixed;z-index:10;pointer-events:none;transition:transform .7s cubic-bezier(.5,-.3,.7,1),opacity .7s}
