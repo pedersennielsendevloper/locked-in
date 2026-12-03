@@ -43,10 +43,10 @@ window.LI_MATH = (function () {
     },
     procent(lv, r, g) {
       const t = R(r, 0, g === 8 ? 3 : 1);
-      if (t === 0) { const p = P(r, lv < 3 ? [10, 25, 50] : [15, 20, 30, 35, 40]), x = P(r, [200, 400, 600, 800, 1200, 1500]); return { q: `Hvad er ${p} % af ${x} kr.?`, a: x * p / 100, unit: "kr." }; }
-      if (t === 1) { const p = P(r, [10, 20, 25, 50]), x = P(r, [300, 400, 600, 800, 1000]); return { q: `En jakke koster ${x} kr. Den sættes ${p} % ned. Hvad er den nye pris?`, a: x - x * p / 100, unit: "kr." }; }
-      if (t === 2) { const x = P(r, [200, 250, 400, 500, 800]), y = x + x * P(r, [0.1, 0.2, 0.25, 0.4]) ; return { q: `Prisen stiger fra ${x} kr. til ${f(y)} kr. Hvor mange procent er stigningen?`, a: +((y - x) / x * 100).toFixed(1), unit: "%" }; }
-      const u = P(r, [240, 360, 480, 800, 1000]); return { q: `En vare koster ${u} kr. uden moms. Hvad koster den med 25 % moms?`, a: u * 1.25, unit: "kr." };
+      if (t === 0) { const p = P(r, lv < 3 ? [10, 25, 50] : [15, 20, 30, 35, 40]), x = P(r, [200, 400, 600, 800, 1200, 1500]); return { q: `Hvad er ${p} % af ${x} kr.?`, a: x * p / 100, unit: "kr.", sol: `Find først 1 %: ${x} : 100 = ${f(x / 100)} kr.<br>Så ${p} %: ${f(x / 100)} · ${p} = <b>${f(x * p / 100)} kr.</b>` }; }
+      if (t === 1) { const p = P(r, [10, 20, 25, 50]), x = P(r, [300, 400, 600, 800, 1000]); return { q: `En jakke koster ${x} kr. Den sættes ${p} % ned. Hvad er den nye pris?`, a: x - x * p / 100, unit: "kr.", sol: `1) Find rabatten: ${p} % af ${x} kr. = ${x} : 100 · ${p} = ${f(x * p / 100)} kr.<br>2) Træk rabatten fra: ${x} − ${f(x * p / 100)} = <b>${f(x - x * p / 100)} kr.</b>` }; }
+      if (t === 2) { const x = P(r, [200, 250, 400, 500, 800]), y = x + x * P(r, [0.1, 0.2, 0.25, 0.4]) ; return { q: `Prisen stiger fra ${x} kr. til ${f(y)} kr. Hvor mange procent er stigningen?`, a: +((y - x) / x * 100).toFixed(1), unit: "%", sol: `1) Hvor meget steg den? ${f(y)} − ${x} = ${f(y - x)} kr.<br>2) Hvor stor en del er det af startprisen? ${f(y - x)} : ${x} = ${f((y - x) / x)}<br>3) Gang med 100: <b>${f((y - x) / x * 100)} %</b>` }; }
+      const u = P(r, [240, 360, 480, 800, 1000]); return { q: `En vare koster ${u} kr. uden moms. Hvad koster den med 25 % moms?`, a: u * 1.25, unit: "kr.", sol: `25 % er det samme som en fjerdedel.<br>1) Momsen: ${u} : 4 = ${f(u / 4)} kr.<br>2) Læg til: ${u} + ${f(u / 4)} = <b>${f(u * 1.25)} kr.</b>` };
     },
     ligning(lv, r) {
       const x = R(r, 2, 12), a = R(r, 2, lv >= 3 ? 9 : 5), b = R(r, 1, 30);
@@ -57,31 +57,32 @@ window.LI_MATH = (function () {
     },
     funktion(lv, r) {
       const a = R(r, 2, 6) * P(r, [1, 1, -1]), b = R(r, -10, 10), x = R(r, -5, 9);
-      if (lv <= 3) return { q: `f(x) = ${a}x ${b < 0 ? "− " + -b : "+ " + b}. Find f(${x}).`, a: a * x + b };
+      const sg = v => v < 0 ? "(" + v + ")" : v;
+      if (lv <= 3) return { q: `f(x) = ${a}x ${b < 0 ? "− " + -b : "+ " + b}. Find f(${x}).`, a: a * x + b, sol: `Sæt ${x} ind på x's plads:<br>f(${x}) = ${a} · ${sg(x)} ${b < 0 ? "− " + -b : "+ " + b} = ${a * x} ${b < 0 ? "− " + -b : "+ " + b} = <b>${a * x + b}</b>` };
       const x1 = R(r, 0, 3), x2 = x1 + R(r, 1, 4);
-      return { q: `En ret linje går gennem (${x1}, ${a * x1 + b}) og (${x2}, ${a * x2 + b}). Find hældningen a.`, a: a };
+      return { q: `En ret linje går gennem (${x1}, ${a * x1 + b}) og (${x2}, ${a * x2 + b}). Find hældningen a.`, a: a, sol: `Hældning = hvor meget y ændrer sig, delt med hvor meget x ændrer sig.<br>y: ${a * x2 + b} − ${sg(a * x1 + b)} = ${a * (x2 - x1)}<br>x: ${x2} − ${x1} = ${x2 - x1}<br>a = ${a * (x2 - x1)} : ${x2 - x1} = <b>${a}</b>` };
     },
     pyth(lv, r) {
-      const [a, b, c] = P(r, [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17], [9, 12, 15], [7, 24, 25], [12, 16, 20]]);
-      if (lv <= 3) return { q: `En retvinklet trekant har kateterne ${a} cm og ${b} cm. Hvor lang er hypotenusen?`, a: c, unit: "cm" };
-      return { q: `En retvinklet trekant har hypotenusen ${c} cm og den ene katete ${a} cm. Hvor lang er den anden katete?`, a: b, unit: "cm" };
+      const [a, b, c] = P(r, [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15], [12, 16, 20], [30, 40, 50]]);
+      if (lv <= 3) return { q: `En retvinklet trekant har kateterne ${a} cm og ${b} cm. Hvor lang er hypotenusen?`, a: c, unit: "cm", sol: `c² = a² + b²<br>c² = ${a}² + ${b}² = ${a * a} + ${b * b} = ${c * c}<br>Hvilket tal ganget med sig selv giver ${c * c}? ${c} · ${c} = ${c * c}<br>c = <b>${c} cm</b>` };
+      return { q: `En retvinklet trekant har hypotenusen ${c} cm og den ene katete ${a} cm. Hvor lang er den anden katete?`, a: b, unit: "cm", sol: `b² = c² − a²<br>b² = ${c}² − ${a}² = ${c * c} − ${a * a} = ${b * b}<br>Hvilket tal ganget med sig selv giver ${b * b}? ${b} · ${b} = ${b * b}<br>b = <b>${b} cm</b>` };
     },
     statistik(lv, r) {
       const n = lv <= 2 ? 5 : 7, arr = Array.from({ length: n }, () => R(r, 1, lv <= 2 ? 10 : 30)).sort((a, b) => a - b);
       const s = arr.slice().sort(() => r() - 0.5).join(", ");
       const t = R(r, 0, lv <= 2 ? 1 : 3);
-      if (t === 0) { const sum = arr.reduce((a, b) => a + b, 0); const fix = (n - sum % n) % n; arr[n - 1] += fix; const s2 = arr.slice().sort(() => r() - 0.5).join(", "); return { q: `Find gennemsnittet af: ${s2}`, a: (sum + fix) / n }; }
-      if (t === 1) return { q: `Find den største og mindste værdi og regn variationsbredden: ${s}`, a: arr[n - 1] - arr[0] };
-      if (t === 2) return { q: `Find medianen af: ${s}`, a: arr[Math.floor(n / 2)] };
+      if (t === 0) { const sum = arr.reduce((a, b) => a + b, 0); const fix = (n - sum % n) % n; arr[n - 1] += fix; const s2 = arr.slice().sort(() => r() - 0.5).join(", "); return { q: `Find gennemsnittet af: ${s2}`, a: (sum + fix) / n, sol: `1) Læg alle tallene sammen: ${s2.split(", ").join(" + ")} = ${sum + fix}<br>2) Divider med antallet (${n}): ${sum + fix} : ${n} = <b>${(sum + fix) / n}</b>` }; }
+      if (t === 1) return { q: `Find den største og mindste værdi og regn variationsbredden: ${s}`, a: arr[n - 1] - arr[0], sol: `Største: ${arr[n - 1]}, mindste: ${arr[0]}<br>Variationsbredde = største − mindste = ${arr[n - 1]} − ${arr[0]} = <b>${arr[n - 1] - arr[0]}</b>` };
+      if (t === 2) return { q: `Find medianen af: ${s}`, a: arr[Math.floor(n / 2)], sol: `1) Sortér tallene fra mindst til størst: ${arr.join(", ")}<br>2) Tag tallet i midten (nr. ${Math.floor(n / 2) + 1} af ${n}): <b>${arr[Math.floor(n / 2)]}</b>` };
       const v = R(r, 1, 9), arr2 = [v, v, v, R(r, 10, 20), R(r, 10, 20), R(r, 21, 30)].sort(() => r() - 0.5);
-      return { q: `Find typetallet (det tal, der optræder flest gange): ${arr2.join(", ")}`, a: v };
+      return { q: `Find typetallet (det tal, der optræder flest gange): ${arr2.join(", ")}`, a: v, sol: `Tæl hvor mange gange hvert tal står. ${v} står 3 gange – det er flest.<br>Typetal = <b>${v}</b>` };
     },
     areal(lv, r, g) {
       const t = R(r, 0, g === 8 ? 3 : 1);
-      if (t === 0) { const l = R(r, 4, 15), b = R(r, 2, 9); return { q: `Et rektangel er ${l} cm langt og ${b} cm bredt. Find arealet.`, a: l * b, unit: "cm²" }; }
-      if (t === 1) { const gg = R(r, 2, 10) * 2, h = R(r, 3, 12); return { q: `En trekant har grundlinje ${gg} cm og højde ${h} cm. Find arealet.`, a: gg * h / 2, unit: "cm²" }; }
-      if (t === 2) { const rr = R(r, 2, 10); return { q: `En cirkel har radius ${rr} cm. Find arealet (brug π = 3,14).`, a: +(3.14 * rr * rr).toFixed(2), unit: "cm²" }; }
-      const l = R(r, 3, 12), b = R(r, 2, 8), h = R(r, 2, 6); return { q: `En kasse er ${l} cm lang, ${b} cm bred og ${h} cm høj. Find rumfanget.`, a: l * b * h, unit: "cm³" };
+      if (t === 0) { const l = R(r, 4, 15), b = R(r, 2, 9); return { q: `Et rektangel er ${l} cm langt og ${b} cm bredt. Find arealet.`, a: l * b, unit: "cm²", sol: `A = længde · bredde = ${l} · ${b} = <b>${l * b} cm²</b>` }; }
+      if (t === 1) { const gg = R(r, 2, 10) * 2, h = R(r, 3, 12); return { q: `En trekant har grundlinje ${gg} cm og højde ${h} cm. Find arealet.`, a: gg * h / 2, unit: "cm²", sol: `En trekant er et halvt rektangel: A = grundlinje · højde : 2<br>A = ${gg} · ${h} : 2 = ${gg * h} : 2 = <b>${gg * h / 2} cm²</b>` }; }
+      if (t === 2) { const rr = R(r, 2, 6); return { q: `En cirkel har radius ${rr} cm. Find arealet (brug π = 3,14).`, a: +(3.14 * rr * rr).toFixed(2), unit: "cm²", sol: `A = π · r · r<br>1) r · r = ${rr} · ${rr} = ${rr * rr}<br>2) 3,14 · ${rr * rr}: regn 314 · ${rr * rr} = ${314 * rr * rr}, sæt komma 2 pladser fra højre<br>A = <b>${f(3.14 * rr * rr)} cm²</b>` }; }
+      const l = R(r, 3, 12), b = R(r, 2, 8), h = R(r, 2, 6); return { q: `En kasse er ${l} cm lang, ${b} cm bred og ${h} cm høj. Find rumfanget.`, a: l * b * h, unit: "cm³", sol: `V = længde · bredde · højde<br>${l} · ${b} = ${l * b}, og ${l * b} · ${h} = <b>${l * b * h} cm³</b>` };
     },
     maal(lv, r, g) {
       const six = [
@@ -112,11 +113,11 @@ window.LI_MATH = (function () {
     },
     regnehist(lv, r, g) {
       const t = R(r, 0, 4);
-      if (t === 0) { const n = R(r, 3, 6), p = P(r, [15, 24, 35, 45]), pay = n * p < 200 ? 200 : 500; return { q: `Du køber ${n} julegaver til ${p} kr. stykket og betaler med ${pay} kr. Hvor mange penge får du tilbage?`, a: pay - n * p, unit: "kr." }; }
-      if (t === 1) { const k = R(r, 3, 6), per = R(r, 8, 25); return { q: `${k * per} pebernødder skal deles ligeligt mellem ${k} personer. Hvor mange får hver?`, a: per }; }
-      if (t === 2) { const v = P(r, [60, 70, 80, 90]), h = P(r, [2, 3, 1.5]); return { q: `En bil kører ${v} km i timen. Hvor langt kommer den på ${f(h)} timer?`, a: v * h, unit: "km" }; }
-      if (t === 3) { const st = R(r, 14, 18), mm = P(r, [0, 15, 30]), dur = P(r, [45, 75, 90, 105]); const e = st * 60 + mm + dur; return { q: `Filmen starter kl. ${st}.${String(mm).padStart(2, "0")} og varer ${dur} minutter. Hvad er klokken, når den slutter? (Skriv fx 16.45)`, a: `${Math.floor(e / 60)}.${String(e % 60).padStart(2, "0")}`, unit: "kl." }; }
-      const w = R(r, 4, 10), c = P(r, [50, 75, 100]); return { q: `Du sparer ${c} kr. op om ugen i ${w} uger. Hvor mange penge har du?`, a: w * c, unit: "kr." };
+      if (t === 0) { const n = R(r, 3, 6), p = P(r, [15, 24, 35, 45]), pay = n * p < 200 ? 200 : 500; return { q: `Du køber ${n} julegaver til ${p} kr. stykket og betaler med ${pay} kr. Hvor mange penge får du tilbage?`, a: pay - n * p, unit: "kr.", sol: `1) Hvad koster gaverne i alt? ${n} · ${p} = ${n * p} kr.<br>2) Hvad får du tilbage? ${pay} − ${n * p} = <b>${pay - n * p} kr.</b>` }; }
+      if (t === 1) { const k = R(r, 3, 6), per = R(r, 8, 25); return { q: `${k * per} pebernødder skal deles ligeligt mellem ${k} personer. Hvor mange får hver?`, a: per, sol: `"Deles ligeligt" betyder division:<br>${k * per} : ${k} = <b>${per}</b>` }; }
+      if (t === 2) { const v = P(r, [60, 70, 80, 90]), h = P(r, [2, 3, 1.5]); return { q: `En bil kører ${v} km i timen. Hvor langt kommer den på ${f(h)} timer?`, a: v * h, unit: "km", sol: `Hver time kører den ${v} km, så gang med antal timer:<br>${v} · ${f(h)} = <b>${f(v * h)} km</b>${h % 1 ? ` (${v} · ${Math.floor(h)} = ${v * Math.floor(h)} og en halv time = ${v / 2})` : ""}` }; }
+      if (t === 3) { const st = R(r, 14, 18), mm = P(r, [0, 15, 30]), dur = P(r, [45, 75, 90, 105]); const e = st * 60 + mm + dur; return { q: `Filmen starter kl. ${st}.${String(mm).padStart(2, "0")} og varer ${dur} minutter. Hvad er klokken, når den slutter? (Skriv fx 16.45)`, a: `${Math.floor(e / 60)}.${String(e % 60).padStart(2, "0")}`, unit: "kl.", sol: (() => { const hh = Math.floor(dur / 60), m2 = dur % 60, s0 = `${st}.${String(mm).padStart(2, "0")}`, fin = `${Math.floor(e / 60)}.${String(e % 60).padStart(2, "0")}`; return hh ? `${dur} minutter = 1 time og ${m2} minutter.<br>1) Kl. ${s0} + 1 time = kl. ${st + 1}.${String(mm).padStart(2, "0")}<br>2) + ${m2} minutter = kl. <b>${fin}</b>` : `Kl. ${s0} + ${dur} minutter = kl. <b>${fin}</b>`; })() }; }
+      const w = R(r, 4, 10), c = P(r, [50, 75, 100]); return { q: `Du sparer ${c} kr. op om ugen i ${w} uger. Hvor mange penge har du?`, a: w * c, unit: "kr.", sol: `Samme beløb hver uge → gange:<br>${c} · ${w} = <b>${w * c} kr.</b>` };
     }
   };
 
