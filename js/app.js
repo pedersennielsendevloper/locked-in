@@ -166,13 +166,13 @@ function makeBlock(kind) {
       : { type: "mc", subj: "dansk", skill: "da.gram." + x.k, sk: C.GRAM_NAMES[x.k], key: x.q + "|" + x.o[x.a], q: x.q, o: x.o, a: x.a, lang: "da", tip: C.GRAM_TIP[x.k] });
   }
   if (kind === "regn" || kind === "blandet") {
-    const mk = (k, lvOverride) => { const lv = lvOverride || getLv("ma." + k), q = M.G[k](lv, Math.random, g); return { type: "num", subj: "matematik", skill: "ma." + k, lv, key: q.q, q: q.q, a: q.a, unit: q.unit, hint: q.hint, sk: M.NAMES[k] }; };
+    const mk = (k, lvOverride) => { const lv = lvOverride || getLv("ma." + k), q = M.G[k](lv, Math.random, g); return { type: "num", subj: "matematik", skill: "ma." + k, lv, key: q.q, q: q.q, a: q.a, unit: q.unit, hint: q.hint, sol: q.sol, sk: M.NAMES[k] }; };
     if (kind === "regn") {
       const out = [];
-      for (const k of ["plus", "minus", "gange", "div"]) for (let i = 0; i < 4; i++) out.push(mk(k));
+      for (const k of ["plus", "minus", "gange", "div"]) for (let i = 0; i < 3; i++) out.push(mk(k));
       /* sidste gangestykke er altid et stort (fx 23 · 27 eller 28 · 347) */
       const R2 = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), x = R2(13, 49), y = g === 8 ? R2(125, 899) : R2(13, 49);
-      out[11] = { type: "num", subj: "matematik", skill: "ma.gange", lv: getLv("ma.gange"), key: `${x} · ${y}`, q: `${x} · ${y}`, a: x * y, sk: "Gange" };
+      out[8] = { type: "num", subj: "matematik", skill: "ma.gange", lv: getLv("ma.gange"), key: `${x} · ${y}`, q: `${x} · ${y}`, a: x * y, sk: "Gange" };
       return out;
     }
     const ks = g === 8 ? ["broek", "procent", "maal", "ligning", pick(["funktion", "pyth"]), "regnehist", "areal", "statistik"] : ["broek", "broek", "maal", "maal", "regnehist", "regnehist", "areal", "statistik"];
@@ -347,10 +347,10 @@ function exFraction(q) {
 
 /* ---------- mål og enheder: trappe-tegning + eksempel med andre tal ---------- */
 const dk = v => (+v.toFixed(4)).toLocaleString("da-DK", { maximumFractionDigits: 4 });
-function exMaal(q) {
+function exMaal(q, own) {
   const m = q.match(/Omregn: ([\d.,]+) (\S+) = \? (\S+)/); if (!m) return "";
   const v0 = +m[1].replace(/\./g, "").replace(",", "."), from = m[2], to = m[3];
-  const pickV = list => { const l = list.filter(x => x !== v0); return l[Math.floor(Math.random() * l.length)]; };
+  const pickV = list => { if (own) return v0; const l = list.filter(x => x !== v0); return l[Math.floor(Math.random() * l.length)]; };
   const ladders = [
     { u: ["km", "hm", "dam", "m", "dm", "cm", "mm"], f: 10 },
     { u: ["kg", "hg", "dag", "g"], f: 10 },
@@ -368,9 +368,9 @@ function exMaal(q) {
     return `<b>Mål-trappen</b> – hvert trin er ${L.f === 10 ? "10" : "100"} gange større/mindre${stairs}` +
       `<div class="tr-rule">Fra <b class="c-from">${from}</b> til <b class="c-to">${to}</b> er <b>${n} trin ${down ? "NED" : "OP"}</b>.<br>` +
       `${down ? "Ned ad trappen: <b>gang</b>" : "Op ad trappen: <b>divider</b>"} med ${n > 1 ? steps + " = " : ""}<b>${dk(fac)}</b></div>` +
-      `<div class="tr-ex"><b>Eksempel:</b> ${dk(v)} ${from} ${down ? "·" : ":"} ${dk(fac)} = <b>${dk(res)} ${to}</b></div>`;
+      `<div class="tr-ex"><b>${own ? "Udregning" : "Eksempel"}:</b> ${dk(v)} ${from} ${down ? "·" : ":"} ${dk(fac)} = <b>${dk(res)} ${to}</b></div>`;
   }
-  const simple = (rule, ex) => `<div class="tr-rule">${rule}</div><div class="tr-ex"><b>Eksempel:</b> ${ex}</div>`;
+  const simple = (rule, ex) => `<div class="tr-rule">${rule}</div><div class="tr-ex"><b>${own ? "Udregning" : "Eksempel"}:</b> ${ex}</div>`;
   if (from === "timer") { const v = pickV([2.5, 1.25, 3.5, 0.5]); return simple("1 time = <b>60 min</b>.<br>Fra timer til minutter: <b>gang med 60</b>", `${dk(v)} timer · 60 = <b>${dk(v * 60)} min</b>`); }
   if (from === "min") { const v = pickV([60, 180, 75, 210, 30]); return simple("1 time = <b>60 min</b>.<br>Fra minutter til timer: <b>divider med 60</b>", `${v} min : 60 = <b>${dk(v / 60)} timer</b>`); }
   if (from === "m/s") { const v = pickV([8, 12, 30, 4]); return simple("Fra m/s til km/t: <b>gang med 3,6</b>", `${v} m/s · 3,6 = <b>${dk(v * 3.6)} km/t</b>`); }
@@ -378,6 +378,159 @@ function exMaal(q) {
   if (from === "dm³") { const v = pickV([4.5, 2, 0.6, 15]); return simple("1 dm³ er <b>præcis 1 liter</b>. Tallet bliver det samme!", `${dk(v)} dm³ = <b>${dk(v)} l</b>`); }
   if (from === "cm³") { const v = pickV([1500, 500, 3200, 250]); return simple("1 liter = <b>1000 cm³</b>.<br>Fra cm³ til liter: <b>divider med 1000</b>", `${v} cm³ : 1000 = <b>${dk(v / 1000)} l</b>`); }
   if (from === "m" && to === "km") { const v = pickV([3500, 600, 12000, 250]); return simple("1 km = <b>1000 m</b>.<br>Fra m til km: <b>divider med 1000</b>", `${dk(v)} m : 1000 = <b>${dk(v / 1000)} km</b>`); }
+  return "";
+}
+
+
+/* ---------- opstilling af plus og minus (også decimaltal) ---------- */
+const PLACE = ["Enere", "Tiere", "Hundreder", "Tusinder", "Titusinder", "Hundredtusinder", "Millioner"];
+const DECP = ["Tiendedele", "Hundrededele", "Tusindedele"];
+function rndLen(n, noZero) { let s = String(rnd(1, 9)); for (let i = 1; i < n; i++) s += noZero ? rnd(1, 9) : rnd(0, 9); return s; }
+const pNum = s => +String(s).replace(/\./g, "").replace(",", ".");
+/* lav to tal-strenge til samme antal decimaler */
+function align(A, B) {
+  const da = (A.split(",")[1] || "").length, db = (B.split(",")[1] || "").length, dd = Math.max(da, db);
+  const pad = (s, d) => dd ? (s.includes(",") ? s : s + ",") + "0".repeat(dd - d) : s;
+  return { A: pad(A, da), B: pad(B, db), dd };
+}
+function colGrid(rows, w) { return `<div class="cg" style="grid-template-columns:28px repeat(${w},30px)">${rows.join("")}</div>`; }
+/* digits: array af celle-strenge (kan indeholde komma), w: bredde */
+function cells(sign, digits, w, cls = "") { const pad = Array(Math.max(0, w - digits.length)).fill(""); return `<span class="cg-s ${cls}">${sign}</span>` + pad.concat(digits).map(d => `<span class="cg-d ${cls}">${d}</span>`).join(""); }
+const placeName = (i, dd) => i < dd ? DECP[dd - 1 - i] : PLACE[i - dd];
+/* indsæt komma-celle i et array af cifre (bagfra-tællende decimaler) */
+const withComma = (arr, dd) => dd ? [...arr.slice(0, arr.length - dd), ",", ...arr.slice(arr.length - dd)] : arr;
+
+function colPlus(A0, B0) {
+  const { A, B, dd } = align(A0, B0), a = A.replace(",", ""), b = B.replace(",", "");
+  const n = Math.max(a.length, b.length), RA = a.split("").reverse().map(Number), RB = b.split("").reverse().map(Number);
+  const res = [], carry = Array(n + 1).fill(""), notes = []; let c = 0;
+  for (let i = 0; i < n; i++) {
+    const x = RA[i], y = RB[i], t = (x || 0) + (y || 0) + c, parts = [c ? "1" : "", x !== undefined ? x : "", y !== undefined ? y : ""].filter(v => v !== "");
+    const nc = t >= 10 ? 1 : 0; res.push(t % 10);
+    notes.push(`<b>${placeName(i, dd)}:</b> ${parts.join(" + ")} = ${t}${nc ? ` → skriv <b>${t % 10}</b>, <span class="cg-m">1 i mente</span>` : ` → skriv <b>${t}</b>`}`);
+    if (nc) carry[i + 1] = "1"; c = nc;
+  }
+  if (c) { res.push(1); notes.push(`<b>${placeName(n, dd)}:</b> mente-1'eren skrives ned → <b>1</b>`); }
+  const R = res.reverse().map(String), w = R.length + (dd ? 1 : 0);
+  const cr = carry.slice(0, R.length).reverse();
+  const rows = [cells("", withComma(cr, dd).map(x => x === "," ? "" : x), w, "cg-m"), cells("", withComma(a.split(""), dd), w), cells("+", withComma(b.split(""), dd), w, "cg-line"), cells("", withComma(R, dd), w, "cg-res")];
+  if (dd) notes.unshift(`Kommaerne skal stå <b>under hinanden</b>. Fyld ud med 0, så begge tal har lige mange decimaler.`);
+  return colGrid(rows, w) + `<div class="cg-notes">${notes.join("<br>")}</div>`;
+}
+function colMinus(A0, B0) {
+  const { A, B, dd } = align(A0, B0), a = A.replace(",", ""), b = B.replace(",", "");
+  const n = a.length, RA = a.split("").reverse().map(Number), RB = b.split("").reverse().map(Number);
+  const lent = Array(n).fill(0), recv = Array(n).fill(0), res = [], notes = []; let br = 0;
+  for (let i = 0; i < n; i++) {
+    lent[i] = br; let x = RA[i] - br; const y = RB[i] || 0, has = RB[i] !== undefined;
+    let pre = "";
+    if (br) pre = RA[i] === 0 ? `0 skal give 1 væk, men har ingen → den låner selv. ` : `${RA[i]} er blevet til ${x} (vi lånte 1 væk). `;
+    if (x < y || x < 0) {
+      recv[i] = 1; br = 1; const v = x + 10;
+      notes.push(x < 0
+        ? `<b>${placeName(i, dd)}:</b> 0 skal give 1 væk, men har ingen → <span class="cg-m">den låner selv 1 fra ${placeName(i + 1, dd).toLowerCase()}ne</span>, bliver til 10, giver 1 videre og er nu 9: 9 − ${y} = <b>${9 - y}</b>`
+        : `<b>${placeName(i, dd)}:</b> ${pre}${x} − ${y} går ikke → <span class="cg-m">lån 1 fra ${placeName(i + 1, dd).toLowerCase()}ne</span>: ${v} − ${y} = <b>${v - y}</b>`);
+      res.push(v - y);
+    } else {
+      br = 0; res.push(x - y);
+      notes.push(`<b>${placeName(i, dd)}:</b> ${pre}${has || lent[i] ? `${x} − ${y} = <b>${x - y}</b>` : `${x} → skriv <b>${x}</b>`}`);
+    }
+  }
+  /* visning */
+  const top = Array(n).fill(""), mid = a.split("").map(String);
+  for (let i = 0; i < n; i++) {
+    const pos = n - 1 - i, d = RA[i];
+    if (lent[i]) { top[pos] = String(d - 1 + (recv[i] ? 10 : 0)); mid[pos] = `<s>${d}</s>`; }
+    else if (recv[i]) mid[pos] = `<sup class="cg-m">1</sup>${d}`;
+  }
+  let R = res.reverse().map(String); while (R.length > dd + 1 && R[0] === "0") R.shift();
+  const w = n + (dd ? 1 : 0);
+  const rows = [cells("", withComma(top, dd).map(x => x === "," ? "" : x), w, "cg-m"), cells("", withComma(mid, dd), w), cells("−", withComma(b.split(""), dd), w, "cg-line"), cells("", withComma(R, dd), w, "cg-res")];
+  if (dd) notes.unshift(`Kommaerne skal stå <b>under hinanden</b>. Fyld ud med 0, så begge tal har lige mange decimaler.`);
+  return colGrid(rows, w) + `<div class="cg-notes">${notes.join("<br>")}</div>`;
+}
+const qNums = q => (q.match(/\d[\d.]*(?:,\d+)?/g) || []);
+/* tilfældigt tal med samme form (cifre før/efter komma) */
+function sameShape(s, noZero) { const [i, d] = s.split(","); return rndLen(i.length, noZero) + (d ? "," + rndLen(d.length, true).slice(0, d.length) : ""); }
+function exPlus(q) {
+  const [A0, B0] = qNums(q); let A, B, k = 0;
+  do { A = sameShape(A0 || "478"); B = sameShape(B0 || "356"); k++; } while ((A === A0 || !/i mente/.test(colPlus(A, B))) && k < 200);
+  return `<b>Eksempel: ${A} + ${B}</b> – stil op og start bagfra${colPlus(A, B)}`;
+}
+function exMinus(q) {
+  const [A0, B0] = qNums(q); let A, B, k = 0;
+  do { A = sameShape(A0 || "523", true); B = sameShape(B0 || "178"); k++; } while ((A === A0 || pNum(B) >= pNum(A) || !/lån 1/.test(colMinus(A, B))) && k < 300);
+  return `<b>Eksempel: ${A} − ${B}</b> – stil op og start bagfra${colMinus(A, B)}`;
+}
+
+/* ---------- gange ---------- */
+function mulSteps(X, Y) {
+  const dx = (X.split(",")[1] || "").length, dy = (Y.split(",")[1] || "").length, d = dx + dy;
+  const xi = +X.replace(",", ""), yi = +Y.replace(",", "");
+  const [s, L] = String(xi).length <= String(yi).length ? [xi, yi] : [yi, xi];
+  const sd = String(s).split("").map(Number), parts = sd.map((dg, i) => dg * 10 ** (sd.length - 1 - i)).filter(Boolean);
+  let h;
+  if (parts.length === 1) {
+    const Ld = String(L).split("").map(Number), lp = Ld.map((dg, i) => dg * 10 ** (Ld.length - 1 - i)).filter(Boolean);
+    h = `Del det store tal op: ${L} = ${lp.join(" + ")}<br>` + lp.map(p => `${s} · ${p} = ${s * p}`).join("<br>") + `<br>Læg sammen: ${lp.map(p => s * p).join(" + ")} = <b>${s * L}</b>`;
+  } else {
+    h = `Del ${s} op: ${parts.join(" + ")}<br>` + parts.map(p => `${L} · ${p} = ${L * p}${p >= 10 ? " (husk 0'et)" : ""}`).join("<br>") + `<br>Læg sammen: ${parts.map(p => L * p).join(" + ")} = <b>${s * L}</b>`;
+  }
+  if (d) { const r = dk(s * L / 10 ** d); h = `Regn først uden komma: ${xi} · ${yi}<br>` + h + `<br>Der er ${d} ciffer efter kommaet i opgaven → sæt kommaet ${d} plads${d > 1 ? "er" : ""} fra højre: <b>${r}</b>`; }
+  return h;
+}
+function exGange(q) {
+  const [X0, Y0] = qNums(q); let X, Y, k = 0;
+  do { X = sameShape(X0 || "4"); Y = sameShape(Y0 || "368"); k++; } while (X === X0 && Y === Y0 && k < 50);
+  return `<b>Eksempel: ${X} · ${Y}</b><br>${mulSteps(X, Y)}`;
+}
+
+/* ---------- ligninger: vægten ---------- */
+const xs = (a) => a === 1 ? "x" : a + "x";
+function ligHTML(a, b, c, d) {
+  const x = (d - b) / (a - c), L = [];
+  const eq0 = `${xs(a)}${b ? " + " + b : ""} = ${c ? xs(c) + " + " : ""}${d}`;
+  L.push(`<div class="lg-eq">${eq0}</div>`);
+  L.push(`<div class="lg-tip">Tænk på en vægt: det, du gør på den ene side, skal du også gøre på den anden.</div>`);
+  let A = a, D = d, n = 1;
+  if (c) { L.push(`<b>${n++}. Saml x'erne på venstre side</b> – træk <span class="lg-op">${xs(c)}</span> fra på begge sider:<div class="lg-eq">${xs(a)} + ${b} <span class="lg-op">− ${xs(c)}</span> = ${xs(c)} + ${d} <span class="lg-op">− ${xs(c)}</span><br>${xs(a - c)} + ${b} = ${d}</div>`); A = a - c; }
+  if (b) { L.push(`<b>${n++}. Få x'erne til at stå alene</b> – træk <span class="lg-op">${b}</span> fra på begge sider:<div class="lg-eq">${xs(A)} + ${b} <span class="lg-op">− ${b}</span> = ${D} <span class="lg-op">− ${b}</span><br>${xs(A)} = ${D - b}</div>`); D = D - b; }
+  if (A !== 1) L.push(`<b>${n++}. Find én x</b> – ${A}x betyder ${A} · x, så divider med <span class="lg-op">${A}</span> på begge sider:<div class="lg-eq">${A}x <span class="lg-op">: ${A}</span> = ${D} <span class="lg-op">: ${A}</span><br><b>x = ${x}</b></div>`);
+  else L.push(`<div class="lg-eq"><b>x = ${x}</b></div>`);
+  L.push(`<b>Tjek:</b> sæt ${x} ind: ${a === 1 ? x : a + " · " + x}${b ? " + " + b : ""} = ${a * x + b}${c ? ` og ${c === 1 ? x : c + " · " + x} + ${d} = ${c * x + d}` : ""} ✓`);
+  return L.join("");
+}
+function ligParse(q) {
+  let m = q.match(/(\d*)x \+ (\d+) = (\d*)x \+ (\d+)/); if (m) return [+(m[1] || 1), +m[2], +(m[3] || 1), +m[4]];
+  m = q.match(/(\d*)x \+ (\d+) = (\d+)/); if (m) return [+(m[1] || 1), +m[2], 0, +m[3]];
+  return null;
+}
+function exLigning(q) {
+  const p = ligParse(q) || [3, 5, 0, 20]; let a, b, c, d, x, k = 0;
+  do { x = rnd(2, 9); a = p[0] === 1 ? 1 : rnd(2, 7); b = rnd(2, 15); c = p[2] ? rnd(1, a - 1 || 1) : 0; if (p[2] && a < 2) a = 3; d = a * x + b - c * x; k++; } while ((a === p[0] && b === p[1]) && k < 50);
+  return `<b>Eksempel</b>${ligHTML(a, b, c, d)}`;
+}
+
+/* ---------- løsning med opgavens EGNE tal (vises ved forkert svar) ---------- */
+function solve(it) {
+  const k = (it.skill || "").replace("ma.", ""), q = it.q || "", N = qNums(q);
+  try {
+    if (it.sol) return it.sol;
+    if (k === "plus") return colPlus(N[0], N[1]);
+    if (k === "minus") return colMinus(N[0], N[1]);
+    if (k === "gange") return mulSteps(N[0], N[1]);
+    if (k === "div") { const L = lollipop(+N[0], +N[1], 0); return `Slikkepinden: ${N[0]} : ${N[1]}${L.html}Svar: <b>${L.res}</b>. Tjek: ${L.res} · ${N[1]} = ${N[0]}`; }
+    if (k === "ligning") { const p = ligParse(q); if (p) return ligHTML(...p); }
+    if (k === "maal") { const h = exMaal(q, true); if (h) return h; }
+    if (k === "broek") {
+      let m = q.match(/(\d+)\/(\d+) (som decimaltal|i procent)/);
+      if (m) { const n = +m[1], d = +m[2], L = lollipop(n, d, 4); return `Brøkstregen betyder divider: ${n} : ${d}${L.html}${n}/${d} = <b>${L.res}</b>${/procent/.test(q) ? ` → gang med 100 → <b>${dk(n / d * 100)} %</b>` : ""}`; }
+      m = q.match(/(\d+)\/(\d+) af (\d+)/);
+      if (m) { const n = +m[1], d = +m[2], x = +m[3]; return `Find først én del: ${x} : ${d} = ${x / d}<br>Så ${n} dele: ${x / d} · ${n} = <b>${dk(x / d * n)}</b>`; }
+      m = q.match(/Skriv ([\d,]+) i procent/);
+      if (m) return `Gang med 100 – kommaet flytter 2 pladser til højre: ${m[1]} · 100 = <b>${dk(pNum(m[1]) * 100)} %</b>`;
+    }
+  } catch (e) { }
   return "";
 }
 
@@ -389,6 +542,10 @@ function example(it) {
     const [n, d] = exFraction(q), L = lollipop(n, d, 4), pct = String(+(n / d * 100).toFixed(2)).replace(".", ",");
     return `<b>Eksempel: ${n}/${d}</b> – brøkstregen betyder divider: ${n} : ${d}${L.html}${n}/${d} = <b>${L.res}</b>${/procent/.test(q) ? ` → gang med 100 → <b>${pct} %</b>` : ""}`;
   }
+  if (k === "plus") return exPlus(q);
+  if (k === "minus") return exMinus(q);
+  if (k === "gange") return exGange(q);
+  if (k === "ligning") return exLigning(q);
   if (k === "maal") { const h = exMaal(q); if (h) return h; }
   if (k === "div") {
     const m = q.match(/(\d+) : (\d+)/), d0 = m ? +m[2] : 4;
@@ -474,8 +631,11 @@ function check() {
   const v = $("#ans").value; if (!v.trim()) { $("#ans").focus(); return; }
   if (it.type === "num") {
     if (numOk(v, it.a)) { gotRight(it, RUN.tries === 0); return; }
-    if (RUN.tries === 0) { RUN.tries = 1; gotWrong(it); $("#fb").innerHTML = `<div>Ikke helt. Tjek din udregning og prøv én gang til.</div>`; $("#ans").select(); return; }
-    $("#fb").innerHTML = `<div>Svaret er <b style="font-size:26px">${esc(fmt(it.a))}${it.unit && it.unit !== "x =" ? " " + esc(it.unit) : ""}</b>. Kig på din udregning – hvor gik det skævt?</div>`; nextBtn(); return;
+    gotWrong(it);
+    const ex = $("#exbox"); if (ex) ex.style.display = "none"; const eb = $("#exb"); if (eb) eb.remove();
+    const sol = solve(it);
+    $("#fb").innerHTML = `<div class="wrong">Forkert – svaret er <b style="font-size:26px">${esc(fmt(it.a))}${it.unit && it.unit !== "x =" ? " " + esc(it.unit) : ""}</b></div>${sol ? `<div class="exbox sol"><b>Sådan regnes den:</b>${sol}</div>` : ""}`;
+    nextBtn(); return;
   }
   const ok = norm(v) === norm(it.a);
   if (RUN.stage === "q") {
@@ -603,7 +763,7 @@ function vFar() {
 }
 
 /* testkrog (bruges kun af automatiske tests) */
-window.__LI_TEST = { start: (i, k) => { P = S.profiles[i]; top(); startBlock(k, -1); }, numOk, norm, stars, ptsFor: it => ptsFor(it), cur: () => RUN && RUN.items[RUN.i], state: () => S, alive, dayPlan, lvl };
+window.__LI_TEST = { solve, example, fmt, start: (i, k) => { P = S.profiles[i]; top(); startBlock(k, -1); }, numOk, norm, stars, ptsFor: it => ptsFor(it), cur: () => RUN && RUN.items[RUN.i], state: () => S, alive, dayPlan, lvl };
 
 /* ---------------- start ---------------- */
 if (!TESTMODE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
