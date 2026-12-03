@@ -207,7 +207,7 @@ window.LI_CONTENT = (function () {
   };
   const GRAM_NAMES = { nutid: "Nutid", datid: "Datid", foernutid: "Førnutid", flertal: "Flertal", grad: "Gradbøjning", ligge: "Ligge / lægge", navnemaade: "Navnemåde eller nutid", nogle: "Nogen / nogle", ordklasse: "Ordklasser", stort: "Stort eller lille bogstav", tegn: "Tegnsætning", komma: "Komma", sammensat: "Sammensatte ord", genitiv: "Ejefald (-s)" };
   const GRAM_TIP = {
-    nutid: "Nutid ender næsten altid på -r: jeg løber, hun spiser, vi leger.",
+    nutid: "Nutid ender næsten altid på -r: jeg løber, hun spiser, vi leger, de er.<br>Undtagelser: kan, skal, vil, må (jeg kan, du skal, han vil, vi må).",
     datid: "Datid er det, der er sket: i dag spiller jeg → i går spillede jeg. Nogle verber er uregelmæssige: gå → gik, spørge → spurgte, vide → vidste.",
     foernutid: "Efter 'har' bruger man førnutid: jeg har spist, hun har læst, vi har arbejdet.",
     flertal: "Flertal: en bil → to biler → bilerne. Nogle ord skifter vokal: bog → bøger, bror → brødre, datter → døtre.",
