@@ -3,7 +3,7 @@
   "short_name": "Locked In",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#f2f6f7",
   "theme_color": "#0f5c6e",
   "lang": "da",
